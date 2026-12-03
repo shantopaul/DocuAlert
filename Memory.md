@@ -100,6 +100,13 @@
 - Verified web server static serving (`200 OK` on all 5 pages + assets) and live Electron smoke test (`desktop/main.js` → `ELECTRON_SMOKE_OK`).
 - Created comprehensive root `README.md` documenting full project overview, features, fixed stack, AES-256 + Cloudflare R2 pipeline, `backend/`/`frontend/`/`desktop/` structure, Smart Priority matrix, REST API reference, local setup, Electron `.exe` build, Render deploy guide, and security summary.
 
+### 2026-12-04 — Professional Login & Sign Up Authentication System (`feature/docualert`)
+- Added `users` store in `backend/utils/storage.js` and implemented `backend/services/authService.js` (`scrypt` + random salt password hashing, `timingSafeEqual` verification, HMAC-SHA256 signed session tokens with 7-day / 24-hour TTL and logout revocation).
+- Added `/api/auth` routes (`GET /status`, `POST /signup`, `POST /login`, `GET /me`, `POST /logout`) and enforced `requireAuth` + per-user data isolation across `/api/documents`, `/api/reminders`, `/api/notifications`, and `/api/user` (keeping `X-Vault-Token` separate for optional Vault PIN Lock).
+- Built split-screen SaaS Vault Login & Sign Up page (`frontend/login.html`, `frontend/css/auth.css`, `frontend/js/auth.js`) with Light/Dark theme switcher, segmented Sign In / Create Account tabs, password visibility toggles, live 4-level password strength meter, and confirm-password matching.
+- Updated `frontend/js/api.js`, `frontend/js/ui.js`, and `frontend/css/base.css` with automatic session guard redirection (`login.html?next=...`), logged-in user avatar/profile card, and Sign Out button across all 5 app pages.
+- Verified full auth lifecycle (401 guard, signup, duplicate rejection, login, multi-user isolation, Vault PIN separation, logout revocation, 30 `auth.js` DOM bindings, and live Electron smoke test).
+
 ---
 
 ## 4. Files Currently Being Worked On
