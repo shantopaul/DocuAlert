@@ -358,9 +358,91 @@
     });
   }
 
+  function getInitials(name) {
+    const parts = String(name || 'U')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (parts.length === 0) return 'U';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function renderSidebarAccount(user) {
+    const footer = document.querySelector('.sidebar-footer');
+    if (!footer || !user) return;
+
+    let card = document.getElementById('sidebar-account-card');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'sidebar-account-card';
+      card.className = 'sidebar-account-card';
+      footer.prepend(card);
+    }
+
+    card.innerHTML = `
+      <div class="sidebar-account-info">
+        <div class="sidebar-avatar" aria-hidden="true">${escapeHtml(getInitials(user.name))}</div>
+        <div class="sidebar-account-meta">
+          <span class="sidebar-account-name">${escapeHtml(user.name)}</span>
+          <span class="sidebar-account-email">${escapeHtml(user.email)}</span>
+        </div>
+      </div>
+      <button type="button" class="sidebar-logout-btn" id="sidebar-logout-btn" title="Sign Out" aria-label="Sign Out">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+      </button>
+    `;
+
+    const logoutBtn = document.getElementById('sidebar-logout-btn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', async () => {
+        logoutBtn.disabled = true;
+        await global.DocuAlertAPI.logout();
+        global.location.replace('login.html');
+      });
+    }
+  }
+
+  function enforceAuthGuard() {
+    if (!global.DocuAlertAPI) return false;
+    const token = global.DocuAlertAPI.getAuthToken();
+    const currentFile =
+      (global.location.pathname.split('/').pop() || 'index.html') +
+      (global.location.search || '');
+
+    if (!token) {
+      global.location.replace(
+        `login.html?next=${encodeURIComponent(currentFile)}`
+      );
+      return false;
+    }
+
+    global.DocuAlertAPI.getCurrentUser()
+      .then((user) => {
+        renderSidebarAccount(user);
+      })
+      .catch(() => {
+        global.DocuAlertAPI.clearAuthToken();
+        global.location.replace(
+          `login.html?next=${encodeURIComponent(currentFile)}`
+        );
+      });
+
+    return true;
+  }
+
   function initShell(activeNavKey) {
     initTheme();
     initMobileDrawer();
+
+    if (!enforceAuthGuard()) {
+      return;
+    }
+
     initNotificationDrawer();
     refreshSidebarHealth();
 
