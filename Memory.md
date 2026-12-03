@@ -94,6 +94,11 @@
 - Added `electron` + `electron-builder` `devDependencies` (production `npm audit --omit=dev` remains `0` vulnerabilities) and configured `package.json` `"build"` for portable Windows x64 `.exe` packaging.
 - Verified real Electron runtime launch (`ELECTRON_SMOKE_OK` with `DocuAlert — Expiry Dashboard` & `/api/health === "ok"`) and built standalone `dist/DocuAlert-1.0.0-win-x64.exe` (106.28 MB, gitignored).
 
+### 2026-12-04 — Root Folder Standardization (`backend/`, `frontend/`, `desktop/`)
+- Renamed `public/` → `frontend/` and `electron/` → `desktop/` via `git mv` so root directories read cleanly as `backend/`, `frontend/`, and `desktop/`.
+- Updated `server.js` static path (`frontend/`), `package.json` scripts (`desktop` & `electron` → `desktop/main.js`) and `electron-builder` file/icon paths, plus updated `Architecture.md`, `Rules.md`, `Design.md`, and `Phases.md`.
+- Verified web server static serving (`200 OK` on all 5 pages + assets) and live Electron smoke test (`desktop/main.js` → `ELECTRON_SMOKE_OK`).
+
 ---
 
 ## 4. Files Currently Being Worked On
@@ -112,7 +117,7 @@
 1. **Storage Reconciliation (`docualert-details.md` overrides older local disk notes in `docualert-live-deploy.md`):** Uploaded document images/files MUST be AES-256-GCM encrypted in memory (`multer.memoryStorage()`) and stored strictly in a **private Cloudflare R2 bucket**—never in a local `uploads/` folder. This also solves Render Free Tier ephemeral disk resets.
 2. **Encryption Cipher Choice:** Standardized on Node.js built-in `aes-256-gcm` with a fresh 12-byte random IV per file and stored 16-byte authTag for tamper detection.
 3. **Supervisor-Requested SMS Feature:** High-priority documents trigger **Email + In-App + Desktop + SMS**. When `SMS_API_KEY` is configured, live SMS dispatches via gateway; when unconfigured during local/varsity demo, the SMS service records a full structured Demo Audit entry in notifications so the exact SMS trigger and payload remain demonstrable.
-4. **Fixed Stack Discipline:** Vanilla HTML5, CSS3, ES6 JavaScript, Node.js (Express), Electron JS, AES-256, Cloudflare R2 inside a single root folder. No React/Tailwind/external DB frameworks.
+4. **Fixed Stack Discipline:** Vanilla HTML5, CSS3, ES6 JavaScript, Node.js (Express), Electron JS, AES-256, Cloudflare R2 inside a single root folder organized into `backend/`, `frontend/`, and `desktop/`. No React/Tailwind/external DB frameworks.
 
 ---
 
