@@ -8,6 +8,11 @@ const cors = require('cors');
 const pkg = require('./package.json');
 const { ensureDataStore } = require('./backend/utils/storage');
 const {
+  isEncryptionConfigured,
+  assertEncryptionConfig,
+} = require('./backend/utils/encryption');
+const { isR2Configured } = require('./backend/utils/r2');
+const {
   asyncHandler,
   notFoundHandler,
   errorHandler,
@@ -45,19 +50,6 @@ app.use(express.static(publicDir));
  * Evaluates service configuration flags safely without exposing any secret values.
  */
 function getServiceHealthFlags() {
-  const encryptionKey = (process.env.ENCRYPTION_KEY || '').trim();
-  const hasValidKey =
-    Boolean(encryptionKey) &&
-    encryptionKey !== 'replace_with_64_char_hex_secret_key';
-
-  const r2Configured = Boolean(
-    process.env.R2_ACCOUNT_ID &&
-      process.env.R2_ACCESS_KEY_ID &&
-      process.env.R2_SECRET_ACCESS_KEY &&
-      process.env.R2_BUCKET_NAME &&
-      process.env.R2_ACCOUNT_ID !== 'your_cloudflare_account_id'
-  );
-
   const emailConfigured = Boolean(
     process.env.EMAIL_USER && process.env.EMAIL_PASS
   );
@@ -66,8 +58,8 @@ function getServiceHealthFlags() {
   const smsConfigured = Boolean(process.env.SMS_API_KEY);
 
   return {
-    encryptionKeyConfigured: hasValidKey,
-    r2Configured,
+    encryptionKeyConfigured: isEncryptionConfigured(),
+    r2Configured: isR2Configured(),
     emailConfigured,
     smsConfigured,
     smsProvider,
@@ -113,6 +105,21 @@ app.use(errorHandler);
  * @returns {Promise<import('http').Server>}
  */
 async function startServer(customPort) {
+  if ((process.env.NODE_ENV || 'development') === 'production') {
+    assertEncryptionConfig();
+  } else {
+    if (!isEncryptionConfigured()) {
+      console.warn(
+        '[DocuAlert Warning] ENCRYPTION_KEY is not configured. Document uploads will be blocked until set in .env.'
+      );
+    }
+    if (!isR2Configured()) {
+      console.warn(
+        '[DocuAlert Warning] Cloudflare R2 credentials are not configured. Encrypted vault storage requires R2_* env vars.'
+      );
+    }
+  }
+
   await ensureDataStore();
 
   const port =
