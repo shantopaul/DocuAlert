@@ -50,9 +50,9 @@ if (process.env.CORS_ORIGIN) {
   );
 }
 
-// Serve static frontend files from public/
-const publicDir = path.join(__dirname, 'public');
-app.use(express.static(publicDir));
+// Serve static frontend files from frontend/
+const frontendDir = path.join(__dirname, 'frontend');
+app.use(express.static(frontendDir));
 
 /**
  * Evaluates service configuration flags safely without exposing any secret values.

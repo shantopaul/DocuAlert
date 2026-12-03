@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "electron": "electron electron/main.js",
+    "desktop": "electron desktop/main.js",
+    "electron": "electron desktop/main.js",
     "build:win": "electron-builder --win"
   },
   "engines": {
@@ -26,7 +27,7 @@
     "appId": "com.docualert.app",
     "productName": "DocuAlert",
     "extraMetadata": {
-      "main": "electron/main.js"
+      "main": "desktop/main.js"
     },
     "directories": {
       "output": "dist"
@@ -34,15 +35,15 @@
     "files": [
       "server.js",
       "package.json",
-      "public/**/*",
+      "frontend/**/*",
       "backend/**/*",
-      "electron/**/*",
+      "desktop/**/*",
       "!backend/data/*.json",
       "!backend/data/*.tmp",
       "!.env"
     ],
     "win": {
-      "icon": "electron/assets/icon.ico",
+      "icon": "desktop/assets/icon.ico",
       "target": [
         {
           "target": "portable",
