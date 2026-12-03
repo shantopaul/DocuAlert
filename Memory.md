@@ -9,10 +9,10 @@
 
 - **Last Updated:** 2026-12-04
 - **Current Branch:** `feature/docualert`
-- **Current Phase:** **Phase 2 Complete** → Ready to start **Phase 3: Document CRUD, Metadata & Expiry Engine**
-- **Overall Progress:** `2 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete`)
-- **Active File Being Worked On:** `None` (Next up: `backend/utils/dateStatus.js`, `backend/routes/documents.js`, `server.js` route mount)
-- **Current Blocker(s):** Local `.env` with real Cloudflare R2 bucket credentials & `ENCRYPTION_KEY` is still pending for live cloud bucket round-trip tests (all crypto, mock R2 S3, upload, and auth tests passed).
+- **Current Phase:** **Phase 3 Complete** → Ready to start **Phase 4: Smart Reminder Engine & Multi-Channel Notifications**
+- **Overall Progress:** `3 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete`)
+- **Active File Being Worked On:** `None` (Next up: `backend/routes/user.js`, `backend/services/notification.js`, `backend/services/reminder.js`, `backend/routes/reminders.js`, `backend/routes/notifications.js`)
+- **Current Blocker(s):** Local `.env` with real Cloudflare R2 bucket credentials & `ENCRYPTION_KEY` is still pending for live cloud bucket round-trip tests (all automated AES-256 + mock R2 CRUD/renewal tests passed).
 
 ---
 
@@ -23,8 +23,8 @@
 | **Phase 0** | Pre-Coding Documentation (`PRD`, `Architecture`, `Rules`, `Phases`, `Design`, `Memory`) | **Done** | All 6 planning documents created from `docualert-details.md` & `docualert-live-deploy.md` |
 | **Phase 1** | Project Foundation & Server Skeleton | **Done** | Root `package.json`, `.gitignore`, `.env.example`, folder scaffold, `constants.js`, atomic `storage.js`, `errorHandler.js`, `server.js`, starter `public/index.html` — verified (`npm audit` 0 vulnerabilities, `/api/health` 200 OK) |
 | **Phase 2** | Core Security — AES-256 Encryption & Cloudflare R2 | **Done** | `encryption.js` (AES-256-GCM + unique 12-byte IV), `r2.js` (private S3-compatible client), `upload.js` (memoryStorage + magic-byte signature validation), `auth.js` (scrypt PIN + vault sessions), startup fail-fast checks — verified |
-| **Phase 3** | Document CRUD, Metadata & Expiry Engine | **Next** | `dateStatus.js`, `routes/documents.js`, Renewal endpoint |
-| **Phase 4** | Smart Reminder Engine & Multi-Channel Notifications | **Pending** | `services/reminder.js`, `services/notification.js` (In-App, Email, High-Priority SMS), `routes/user.js` |
+| **Phase 3** | Document CRUD, Metadata & Expiry Engine | **Done** | `dateStatus.js` (timezone-safe status), `documentService.js` (CRUD + AES-256/R2 + dashboard aggregation + renewal), `routes/documents.js` (8 REST endpoints), mounted in `server.js` — verified |
+| **Phase 4** | Smart Reminder Engine & Multi-Channel Notifications | **Next** | `services/reminder.js`, `services/notification.js` (In-App, Email, High-Priority SMS), `routes/user.js`, `routes/reminders.js`, `routes/notifications.js` |
 | **Phase 5** | Frontend Design System & Expiry Dashboard | **Pending** | `tokens.css`, `base.css`, `components.css`, `index.html`, `dashboard.js` |
 | **Phase 6** | Guided Upload, Secure Gallery, Reminders & Settings UI | **Pending** | `upload.html`, `gallery.html`, `reminders.html`, `settings.html` |
 | **Phase 7** | Electron JS Desktop Application | **Pending** | `electron/main.js`, `preload.js`, System Tray, OS Notifications, `.exe` build |
@@ -60,17 +60,25 @@
 - Wired `encryption.js` & `r2.js` checks into `server.js` health flags and production fail-fast startup validation.
 - Verified all Phase 2 security requirements via automated test suite (AES-256-GCM round-trip, IV uniqueness, 1-byte ciphertext & authTag tamper rejection, wrong/missing key rejection, mock R2 S3 upload/download/delete/404, memory-only multipart upload, spoofed MIME & >10 MB rejection, Vault PIN & session auth, production fail-fast check).
 
+### 2026-12-04 — Phase 3: Document CRUD, Metadata & Expiry Engine (`feature/docualert`)
+- Implemented `backend/utils/dateStatus.js` (strict `YYYY-MM-DD` UTC-midnight parser, timezone-safe `getDaysRemaining`, priority-aware `computeDocumentStatus`, sanitized `toPublicDocument`, and `sortSoonestExpiringFirst`).
+- Implemented `backend/services/documentService.js` (metadata validation, smart defaults, AES-256-GCM + R2 upload/decrypt/replace/delete orchestration with rollback protection, auto-synced reminder records, dashboard aggregation, and expired-document renewal with milestone reset).
+- Implemented `backend/routes/documents.js` exposing all 8 `/api/documents` endpoints (`GET /dashboard`, `GET /`, `POST /`, `GET /:id`, `GET /:id/file` with `requireVaultAccess` + `Cache-Control: no-store`, `PUT /:id`, `POST /:id/renew`, `DELETE /:id`) and mounted in `server.js`.
+- Verified all Phase 3 endpoints end-to-end (upload, encryption, filtering, soonest-first sorting, dashboard KPIs, decrypted file streaming, file replacement + old R2 cleanup, renewal transitioning `Expired → Valid` + milestone reset, R2 + reminder deletion, and live `server.js` mount check).
+
 ---
 
 ## 4. Files Currently Being Worked On
 
-- *(Phase 2 complete — ready to begin Phase 3 on next prompt.)*
+- *(Phase 3 complete — ready to begin Phase 4 on next prompt.)*
 
 | File | Phase | Status | Notes |
 | --- | --- | --- | --- |
-| `backend/utils/dateStatus.js` | Phase 3 | Next | Timezone-safe day difference & `Valid` / `Expiring Soon` / `Expired` status resolver |
-| `backend/routes/documents.js` | Phase 3 | Next | Full Document CRUD, encrypted R2 file stream, dashboard aggregation, renewal endpoint |
-| `server.js` | Phase 3 | Next | Mount `/api/documents` route |
+| `backend/routes/user.js` | Phase 4 | Next | Owner profile (`GET/PUT /api/user`) & Vault PIN unlock (`POST /api/user/auth`) |
+| `backend/services/notification.js` | Phase 4 | Next | In-App writer, Nodemailer Email sender, High-Priority SMS sender (live + demo audit) |
+| `backend/services/reminder.js` | Phase 4 | Next | Smart type/category priority engine, hourly scheduler, milestone deduplication |
+| `backend/routes/reminders.js` | Phase 4 | Next | Smart suggest, reminder CRUD, manual `POST /api/reminders/run-check` |
+| `backend/routes/notifications.js` | Phase 4 | Next | Notification feed, mark-read, Electron `/desktop-pending`, test alert endpoint |
 
 ---
 
