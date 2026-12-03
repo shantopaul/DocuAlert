@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DocuAlert — Document Expiry Manager</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --border: #e2e8f0;
+        --primary: #1e40af;
+        --text: #0f172a;
+        --muted: #475569;
+        --valid: #047857;
+        --valid-bg: #ecfdf5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .card {
+        width: 100%;
+        max-width: 560px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 28px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 9999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--valid-bg);
+        color: var(--valid);
+      }
+      h1 {
+        margin: 12px 0 8px;
+        font-size: 24px;
+        color: var(--primary);
+      }
+      p {
+        margin: 0 0 16px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      pre {
+        margin: 0;
+        padding: 14px;
+        border-radius: 10px;
+        background: #0f172a;
+        color: #e2e8f0;
+        font-size: 13px;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <span class="badge">Phase 1 Foundation Active</span>
+      <h1>DocuAlert — Document Expiry Manager</h1>
+      <p>
+        Server skeleton is online. Full Dashboard, AES-256 + Cloudflare R2 Vault,
+        and Smart Reminders are built across Phases 2–7.
+      </p>
+      <pre id="health-output">Checking /api/health...</pre>
+    </main>
+    <script>
+      fetch('/api/health')
+        .then((res) => res.json())
+        .then((payload) => {
+          document.getElementById('health-output').textContent = JSON.stringify(
+            payload,
+            null,
+            2
+          );
+        })
+        .catch((err) => {
+          document.getElementById('health-output').textContent =
+            'Health check failed: ' + err.message;
+        });
+    </script>
+  </body>
+</html>
