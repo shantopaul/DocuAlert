@@ -98,6 +98,7 @@
 - Renamed `public/` → `frontend/` and `electron/` → `desktop/` via `git mv` so root directories read cleanly as `backend/`, `frontend/`, and `desktop/`.
 - Updated `server.js` static path (`frontend/`), `package.json` scripts (`desktop` & `electron` → `desktop/main.js`) and `electron-builder` file/icon paths, plus updated `Architecture.md`, `Rules.md`, `Design.md`, and `Phases.md`.
 - Verified web server static serving (`200 OK` on all 5 pages + assets) and live Electron smoke test (`desktop/main.js` → `ELECTRON_SMOKE_OK`).
+- Created comprehensive root `README.md` documenting full project overview, features, fixed stack, AES-256 + Cloudflare R2 pipeline, `backend/`/`frontend/`/`desktop/` structure, Smart Priority matrix, REST API reference, local setup, Electron `.exe` build, Render deploy guide, and security summary.
 
 ---
 
