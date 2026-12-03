@@ -12,6 +12,7 @@ const {
   assertEncryptionConfig,
 } = require('./backend/utils/encryption');
 const { isR2Configured } = require('./backend/utils/r2');
+const { isD1Configured } = require('./backend/utils/d1');
 const authRouter = require('./backend/routes/auth');
 const userRouter = require('./backend/routes/user');
 const documentsRouter = require('./backend/routes/documents');
@@ -71,9 +72,13 @@ function getServiceHealthFlags() {
   const smsProvider = (process.env.SMS_PROVIDER || 'demo').trim().toLowerCase();
   const smsConfigured = Boolean(process.env.SMS_API_KEY);
 
+  const d1Configured = isD1Configured();
+
   return {
     encryptionKeyConfigured: isEncryptionConfigured(),
     r2Configured: isR2Configured(),
+    d1Configured,
+    databaseProvider: d1Configured ? 'cloudflare-d1-sqlite' : 'local-json',
     emailConfigured,
     smsConfigured,
     smsProvider,
