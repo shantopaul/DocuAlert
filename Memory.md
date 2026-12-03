@@ -8,10 +8,11 @@
 ## 1. Current Status Snapshot
 
 - **Last Updated:** 2026-12-04
-- **Current Phase:** Pre-Coding / Documentation Complete → Ready to start **Phase 1: Project Foundation & Server Skeleton**
-- **Overall Progress:** `0 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete`)
-- **Active File Being Worked On:** `None` (Next up: `package.json`, `.gitignore`, `.env.example`, `server.js`)
-- **Current Blocker(s):** None (Cloudflare R2 credentials & `ENCRYPTION_KEY` will be needed in `.env` before live R2 verification in Phase 2)
+- **Current Branch:** `feature/docualert`
+- **Current Phase:** **Phase 1 Complete** → Ready to start **Phase 2: Core Security — AES-256 Encryption & Cloudflare R2**
+- **Overall Progress:** `1 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete`)
+- **Active File Being Worked On:** `None` (Next up: `backend/utils/encryption.js`, `backend/utils/r2.js`, `backend/middleware/upload.js`, `backend/middleware/auth.js`)
+- **Current Blocker(s):** Cloudflare R2 credentials & `ENCRYPTION_KEY` will be needed in local `.env` to run live R2 round-trip verification in Phase 2.
 
 ---
 
@@ -20,8 +21,8 @@
 | Phase | Name | Status | Notes |
 | --- | --- | --- | --- |
 | **Phase 0** | Pre-Coding Documentation (`PRD`, `Architecture`, `Rules`, `Phases`, `Design`, `Memory`) | **Done** | All 6 planning documents created from `docualert-details.md` & `docualert-live-deploy.md` |
-| **Phase 1** | Project Foundation & Server Skeleton | **Pending** | Next up — initialize `package.json`, folders, `server.js`, `storage.js`, `constants.js` |
-| **Phase 2** | Core Security — AES-256 Encryption & Cloudflare R2 | **Pending** | `encryption.js`, `r2.js`, `upload.js` (memoryStorage), `auth.js` |
+| **Phase 1** | Project Foundation & Server Skeleton | **Done** | Root `package.json`, `.gitignore`, `.env.example`, folder scaffold, `constants.js`, atomic `storage.js`, `errorHandler.js`, `server.js`, starter `public/index.html` — verified (`npm audit` 0 vulnerabilities, `/api/health` 200 OK) |
+| **Phase 2** | Core Security — AES-256 Encryption & Cloudflare R2 | **Next** | `encryption.js`, `r2.js`, `upload.js` (memoryStorage), `auth.js` |
 | **Phase 3** | Document CRUD, Metadata & Expiry Engine | **Pending** | `dateStatus.js`, `routes/documents.js`, Renewal endpoint |
 | **Phase 4** | Smart Reminder Engine & Multi-Channel Notifications | **Pending** | `services/reminder.js`, `services/notification.js` (In-App, Email, High-Priority SMS), `routes/user.js` |
 | **Phase 5** | Frontend Design System & Expiry Dashboard | **Pending** | `tokens.css`, `base.css`, `components.css`, `index.html`, `dashboard.js` |
@@ -43,18 +44,26 @@
 - Created `Memory.md` — initialized living progress tracker.
 - Connected local Git repository (`main` branch) to private GitHub remote `https://github.com/shantopaul/DocuAlert.git` and pushed initial documentation suite.
 
+### 2026-12-04 — Phase 1: Project Foundation & Server Skeleton (`feature/docualert`)
+- Initialized root `package.json`, `.gitignore`, and `.env.example`; installed core dependencies (`express`, `dotenv`, `multer@2.x`, `@aws-sdk/client-s3`, `nodemailer@10.x`, `cors`) with `0` `npm audit` vulnerabilities.
+- Scaffolded directory structure (`public/css`, `public/js`, `backend/config`, `backend/middleware`, `backend/routes`, `backend/utils`, `backend/services`, `backend/data`, `electron/assets`) and implemented immutable domain constants in `backend/config/constants.js`.
+- Implemented serialized atomic JSON persistence layer in `backend/utils/storage.js` (auto-bootstraps `documents.json`, `reminders.json`, `notifications.json`, `user.json`).
+- Implemented `AppError`, `asyncHandler`, `notFoundHandler`, and centralized JSON `errorHandler` in `backend/middleware/errorHandler.js`.
+- Implemented Express server entry point in `server.js` (honors `process.env.PORT || 3000`, serves `public/`, exposes `GET /api/health` with safe boolean readiness flags) and starter `public/index.html`.
+- Verified all Phase 1 tasks via automated assertions (constants, 10 concurrent atomic writes, `/api/health` 200 OK, `/api/unknown` 404 JSON, malformed JSON 400 handling, static `/` 200 OK, and live `PORT=4123 node server.js` smoke test).
+
 ---
 
 ## 4. Files Currently Being Worked On
 
-- *(No source code files in progress yet — ready to begin Phase 1.)*
+- *(Phase 1 complete — ready to begin Phase 2 on next prompt.)*
 
 | File | Phase | Status | Notes |
 | --- | --- | --- | --- |
-| `package.json` | Phase 1 | Next | Root manifest, dependencies, `start` & `electron` scripts |
-| `.gitignore` | Phase 1 | Next | Exclude `node_modules/`, `.env`, `dist/` |
-| `.env.example` | Phase 1 | Next | Document `ENCRYPTION_KEY`, `R2_*`, `EMAIL_*`, `SMS_*` |
-| `server.js` | Phase 1 | Next | Express entry point serving `public/` & `/api/health` |
+| `backend/utils/encryption.js` | Phase 2 | Next | AES-256-GCM buffer encryption & decryption with unique 12-byte IV & auth tag |
+| `backend/utils/r2.js` | Phase 2 | Next | Private Cloudflare R2 S3-compatible upload, download, and delete |
+| `backend/middleware/upload.js` | Phase 2 | Next | Multer `memoryStorage()` with 10 MB cap and strict MIME validation |
+| `backend/middleware/auth.js` | Phase 2 | Next | Owner PIN/session check for protected vault decryption |
 
 ---
 
@@ -69,7 +78,7 @@
 
 ## 6. Environment & Credentials Readiness Checklist
 
-- [ ] Node.js v18/v20 installed locally
+- [x] Node.js v18/v20+ installed locally (verified `v24.22.1`, npm `11.7.0`)
 - [ ] Local `.env` created from `.env.example` (never committed)
 - [ ] `ENCRYPTION_KEY` generated (64 hex chars / 32 bytes)
 - [ ] Cloudflare R2 private bucket created & `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` added
