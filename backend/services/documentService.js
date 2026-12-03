@@ -27,6 +27,11 @@ const {
 } = require('../utils/dateStatus');
 const { AppError } = require('../middleware/errorHandler');
 
+function belongsToUser(record, userId) {
+  if (!userId) return true;
+  return record.userId === userId;
+}
+
 /**
  * Parses boolean-like values from JSON or multipart/form-data fields.
  * @param {*} value
@@ -224,6 +229,7 @@ async function syncDocumentReminder(doc, options = {}) {
         ...reminders,
         {
           id: crypto.randomUUID(),
+          userId: doc.userId || null,
           documentId: doc.id,
           documentName: doc.name,
           documentType: doc.documentType,
@@ -290,6 +296,7 @@ async function createDocument(payload, file, runtimeOptions = {}) {
 
   const record = {
     id,
+    userId: runtimeOptions.userId || null,
     ...meta,
     r2Key,
     originalFileName: file.safeOriginalName || file.originalname || 'document',
@@ -324,7 +331,9 @@ async function createDocument(payload, file, runtimeOptions = {}) {
  */
 async function listDocuments(filters = {}) {
   const docs = await readStore('documents');
-  let enriched = docs.map((doc) => toPublicDocument(doc));
+  let enriched = docs
+    .filter((doc) => belongsToUser(doc, filters.userId))
+    .map((doc) => toPublicDocument(doc));
 
   if (filters.status && filters.status !== 'All') {
     const target = String(filters.status).trim().toLowerCase();
@@ -367,8 +376,8 @@ async function listDocuments(filters = {}) {
 /**
  * Computes dashboard KPIs, urgent expired items, upcoming deadlines, and High-priority watchlist.
  */
-async function getDashboardSummary() {
-  const allDocs = await listDocuments();
+async function getDashboardSummary(userId) {
+  const allDocs = await listDocuments({ userId });
 
   const expiredDocs = allDocs.filter(
     (d) => d.status === DOCUMENT_STATUS.EXPIRED
@@ -413,9 +422,9 @@ async function getDashboardSummary() {
 /**
  * Fetches metadata for a single document by ID.
  */
-async function getDocumentById(id) {
+async function getDocumentById(id, userId) {
   const docs = await readStore('documents');
-  const found = docs.find((d) => d.id === id);
+  const found = docs.find((d) => d.id === id && belongsToUser(d, userId));
   if (!found) {
     throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Document not found.');
   }
@@ -427,7 +436,9 @@ async function getDocumentById(id) {
  */
 async function getDecryptedDocumentFile(id, runtimeOptions = {}) {
   const docs = await readStore('documents');
-  const doc = docs.find((d) => d.id === id);
+  const doc = docs.find(
+    (d) => d.id === id && belongsToUser(d, runtimeOptions.userId)
+  );
 
   if (!doc) {
     throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Document not found.');
@@ -464,7 +475,9 @@ async function getDecryptedDocumentFile(id, runtimeOptions = {}) {
  */
 async function updateDocument(id, payload, file, runtimeOptions = {}) {
   const docs = await readStore('documents');
-  const existing = docs.find((d) => d.id === id);
+  const existing = docs.find(
+    (d) => d.id === id && belongsToUser(d, runtimeOptions.userId)
+  );
 
   if (!existing) {
     throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Document not found.');
@@ -546,7 +559,9 @@ async function updateDocument(id, payload, file, runtimeOptions = {}) {
  */
 async function renewDocument(id, payload = {}, file, runtimeOptions = {}) {
   const docs = await readStore('documents');
-  const existing = docs.find((d) => d.id === id);
+  const existing = docs.find(
+    (d) => d.id === id && belongsToUser(d, runtimeOptions.userId)
+  );
 
   if (!existing) {
     throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Document not found.');
@@ -672,7 +687,9 @@ async function renewDocument(id, payload = {}, file, runtimeOptions = {}) {
  */
 async function deleteDocument(id, runtimeOptions = {}) {
   const docs = await readStore('documents');
-  const existing = docs.find((d) => d.id === id);
+  const existing = docs.find(
+    (d) => d.id === id && belongsToUser(d, runtimeOptions.userId)
+  );
 
   if (!existing) {
     throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Document not found.');

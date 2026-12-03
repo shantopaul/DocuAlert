@@ -1,13 +1,18 @@
 'use strict';
 
 const express = require('express');
-const { readStore, updateStore } = require('../utils/storage');
+const { updateStore } = require('../utils/storage');
+const {
+  toPublicAccount,
+  syncLegacyUserProfile,
+} = require('../services/authService');
 const {
   hashPin,
   verifyPin,
   createVaultSession,
   revokeVaultSession,
   clearVaultSessions,
+  requireAuth,
 } = require('../middleware/auth');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
 
@@ -16,50 +21,37 @@ const router = express.Router();
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_PATTERN = /^[+]?[0-9\s\-()]{7,20}$/;
 
-/**
- * Strips sensitive PIN hash/salt fields before returning user profile to client.
- * @param {Object} user
- */
-function toPublicUser(user) {
-  return {
-    name: user.name || 'DocuAlert Owner',
-    email: user.email || '',
-    mobile: user.mobile || '',
-    vaultLockEnabled: Boolean(user.vaultLockEnabled),
-    hasPinConfigured: Boolean(user.vaultPinHash && user.vaultPinSalt),
-    notifications: {
-      inApp: user.notifications?.inApp !== false,
-      desktop: user.notifications?.desktop !== false,
-      email: user.notifications?.email !== false,
-      sms: user.notifications?.sms !== false,
-    },
-    updatedAt: user.updatedAt || null,
-  };
-}
+router.use(requireAuth);
 
-// GET /api/user — Fetch owner profile & notification preferences
+// GET /api/user — Fetch authenticated owner profile & notification preferences
 router.get(
   '/',
-  asyncHandler(async (_req, res) => {
-    const user = await readStore('user');
+  asyncHandler(async (req, res) => {
     res.status(200).json({
       success: true,
-      data: toPublicUser(user),
+      data: req.user,
     });
   })
 );
 
-// PUT /api/user — Update owner name, email, mobile number, notification prefs, or Vault PIN
+// PUT /api/user — Update authenticated owner profile, alert contacts, or Vault PIN
 router.put(
   '/',
   asyncHandler(async (req, res) => {
     const body = req.body || {};
+    const userId = req.authAccount.id;
+    let updatedAccount = null;
 
-    const updated = await updateStore('user', (existing) => {
+    await updateStore('users', (users) => {
+      const existing = users.find((u) => u.id === userId);
+      if (!existing) {
+        throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');
+      }
+
       const name =
         body.name !== undefined
           ? String(body.name).trim().slice(0, 100)
-          : existing.name || 'DocuAlert Owner';
+          : existing.name;
 
       if (!name) {
         throw new AppError(400, 'INVALID_NAME', 'Owner name cannot be empty.');
@@ -67,13 +59,25 @@ router.put(
 
       const email =
         body.email !== undefined
-          ? String(body.email).trim()
-          : existing.email || '';
-      if (email && !EMAIL_PATTERN.test(email)) {
+          ? String(body.email).trim().toLowerCase()
+          : existing.email;
+
+      if (!email || !EMAIL_PATTERN.test(email)) {
         throw new AppError(
           400,
           'INVALID_EMAIL',
-          'Please enter a valid email address for expiry notifications.'
+          'Please enter a valid email address.'
+        );
+      }
+
+      if (
+        email !== existing.email &&
+        users.some((u) => u.id !== userId && u.email === email)
+      ) {
+        throw new AppError(
+          409,
+          'EMAIL_ALREADY_EXISTS',
+          'That email address is already registered to another account.'
         );
       }
 
@@ -142,7 +146,7 @@ router.put(
             : existing.notifications?.sms !== false,
       };
 
-      return {
+      updatedAccount = {
         ...existing,
         name,
         email,
@@ -153,20 +157,24 @@ router.put(
         notifications,
         updatedAt: new Date().toISOString(),
       };
+
+      return users.map((u) => (u.id === userId ? updatedAccount : u));
     });
+
+    await syncLegacyUserProfile(updatedAccount);
 
     res.status(200).json({
       success: true,
-      data: toPublicUser(updated),
+      data: toPublicAccount(updatedAccount),
     });
   })
 );
 
-// POST /api/user/auth — Verify Owner Vault PIN and issue temporary unlock session token
+// POST /api/user/auth — Verify Owner Vault PIN and issue temporary vault unlock token
 router.post(
   '/auth',
   asyncHandler(async (req, res) => {
-    const user = await readStore('user');
+    const user = req.authAccount;
 
     if (!user.vaultLockEnabled || !user.vaultPinHash || !user.vaultPinSalt) {
       return res.status(200).json({
@@ -174,6 +182,7 @@ router.post(
         data: {
           unlocked: true,
           vaultLockEnabled: false,
+          vaultToken: null,
           token: null,
           expiresAt: null,
         },
@@ -195,6 +204,7 @@ router.post(
       data: {
         unlocked: true,
         vaultLockEnabled: true,
+        vaultToken: session.token,
         token: session.token,
         expiresAt: session.expiresAt,
       },
@@ -202,14 +212,13 @@ router.post(
   })
 );
 
-// POST /api/user/lock — Revoke active bearer vault session token
+// POST /api/user/lock — Revoke active Vault PIN session token
 router.post(
   '/lock',
   asyncHandler(async (req, res) => {
-    const header = req.headers.authorization || '';
-    const match = header.match(/^Bearer\s+(.+)$/i);
-    if (match) {
-      revokeVaultSession(match[1].trim());
+    const vaultToken = req.headers['x-vault-token'];
+    if (typeof vaultToken === 'string' && vaultToken.trim()) {
+      revokeVaultSession(vaultToken.trim());
     }
 
     res.status(200).json({
