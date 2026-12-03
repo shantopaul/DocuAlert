@@ -9,10 +9,10 @@
 
 - **Last Updated:** 2026-12-04
 - **Current Branch:** `feature/docualert`
-- **Current Phase:** **Phase 4 Complete** → Ready to start **Phase 5: Frontend Design System & Expiry Dashboard**
-- **Overall Progress:** `4 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete` — **Full Backend Complete!**)
-- **Active File Being Worked On:** `None` (Next up: `public/css/tokens.css`, `public/css/base.css`, `public/css/components.css`, `public/js/config.js`, `public/js/api.js`, `public/js/ui.js`, `public/index.html`, `public/js/dashboard.js`)
-- **Current Blocker(s):** Local `.env` with real Cloudflare R2 bucket credentials & `ENCRYPTION_KEY` is still pending for live cloud bucket round-trip tests (all automated Phase 1–4 backend tests passed).
+- **Current Phase:** **Phase 5 Complete** → Ready to start **Phase 6: Guided Upload, Secure Gallery, Reminders & Settings UI**
+- **Overall Progress:** `5 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete`)
+- **Active File Being Worked On:** `None` (Next up: `public/upload.html`, `public/js/upload.js`, `public/gallery.html`, `public/js/gallery.js`, `public/reminders.html`, `public/js/reminders.js`, `public/settings.html`, `public/js/settings.js`)
+- **Current Blocker(s):** Local `.env` with real Cloudflare R2 bucket credentials & `ENCRYPTION_KEY` is still pending for live cloud bucket upload/decrypt testing (all automated Phase 1–5 checks passed).
 
 ---
 
@@ -25,8 +25,8 @@
 | **Phase 2** | Core Security — AES-256 Encryption & Cloudflare R2 | **Done** | `encryption.js` (AES-256-GCM + unique 12-byte IV), `r2.js` (private S3-compatible client), `upload.js` (memoryStorage + magic-byte signature validation), `auth.js` (scrypt PIN + vault sessions), startup fail-fast checks — verified |
 | **Phase 3** | Document CRUD, Metadata & Expiry Engine | **Done** | `dateStatus.js` (timezone-safe status), `documentService.js` (CRUD + AES-256/R2 + dashboard aggregation + renewal), `routes/documents.js` (8 REST endpoints), mounted in `server.js` — verified |
 | **Phase 4** | Smart Reminder Engine & Multi-Channel Notifications | **Done** | `routes/user.js` (profile + Vault PIN auth), `services/notification.js` (In-App, Desktop queue, Nodemailer Email, High-Priority SMS live + demo audit), `services/reminder.js` (smart suggestions, deduplication, hourly scheduler), `routes/reminders.js`, `routes/notifications.js`, mounted in `server.js` — verified |
-| **Phase 5** | Frontend Design System & Expiry Dashboard | **Next** | `tokens.css`, `base.css`, `components.css`, `config.js`, `api.js`, `ui.js`, `index.html`, `dashboard.js` |
-| **Phase 6** | Guided Upload, Secure Gallery, Reminders & Settings UI | **Pending** | `upload.html`, `gallery.html`, `reminders.html`, `settings.html` |
+| **Phase 5** | Frontend Design System & Expiry Dashboard | **Done** | `tokens.css` (Light/Dark), `base.css` (responsive shell), `components.css`, `config.js`, `api.js`, `ui.js` (theme, drawer, live bell, toasts, modals), `index.html` & `dashboard.js` (KPIs, Expired Banner, Quick Renew Modal, High-Priority Email+SMS Watchlist) — verified |
+| **Phase 6** | Guided Upload, Secure Gallery, Reminders & Settings UI | **Next** | `upload.html`, `gallery.html` (decrypted viewer + sensitive shield), `reminders.html`, `settings.html` |
 | **Phase 7** | Electron JS Desktop Application | **Pending** | `electron/main.js`, `preload.js`, System Tray, OS Notifications, `.exe` build |
 | **Phase 8** | Testing, Render Live Deployment & Varsity Presentation Prep | **Pending** | `README.md`, GitHub push, Render Singapore deploy, final demo check |
 
@@ -73,19 +73,24 @@
 - Implemented `backend/routes/reminders.js` (`POST /suggest`, `POST /run-check`, `GET/POST/PUT/DELETE`) and `backend/routes/notifications.js` (`GET /`, `GET /desktop-pending`, `PATCH /read-all`, `PATCH /:id/read`, `POST /test`), mounted all in `server.js`.
 - Verified all Phase 4 features end-to-end (user profile/PIN auth, smart suggestions for High/Medium/Low, run-check triggering alerts with zero duplicate spam on repeat run, atomic Electron desktop queue consumption, High-priority SMS demo audit log, injected live Email/SMS dispatch, and non-blocking SMTP/SMS failure isolation).
 
+### 2026-12-04 — Phase 5: Frontend Design System & Expiry Dashboard (`feature/docualert`)
+- Implemented pure vanilla CSS design system from `Design.md`: `public/css/tokens.css` (Light + Dark `[data-theme="dark"]` tokens), `public/css/base.css` (responsive desktop sidebar + sticky topbar + mobile slide-over drawer), and `public/css/components.css` (KPI cards, Expired Banner, badges, channel chips, tables, watchlist, modals, notification drawer, forms, toasts).
+- Implemented shared frontend core: `public/js/config.js` (dynamic `API_BASE_URL`, zero hardcoded localhost), `public/js/api.js` (centralized fetch + Bearer vault token + Blob decryption client), and `public/js/ui.js` (XSS-safe escaping, theme persistence, live notification bell & drawer, AES-256 + R2 sidebar health pill, toasts, modals).
+- Built Expiry Dashboard in `public/index.html` and `public/js/dashboard.js` featuring 4 clickable KPI cards, Urgent Expired Action Callout Banner, Expiry Radar table with status tabs & live search, High-Priority Watchlist with active Email + SMS indicators, Category counts, manual Check Reminders CTA, and Quick Renew Modal.
+- Verified all Phase 5 assets (`200 OK` + MIME types), zero hardcoded localhost URLs, all 29 dashboard DOM refs + 13 shell DOM refs matched in `index.html`, Light/Dark CSS tokens, and responsive breakpoints.
+
 ---
 
 ## 4. Files Currently Being Worked On
 
-- *(Phase 4 complete — entire Node.js backend API & scheduler ready! Ready to begin Phase 5 Frontend UI on next prompt.)*
+- *(Phase 5 complete — ready to begin Phase 6 remaining UI pages on next prompt.)*
 
 | File | Phase | Status | Notes |
 | --- | --- | --- | --- |
-| `public/css/tokens.css` | Phase 5 | Next | Light & Dark CSS custom property tokens from `Design.md` |
-| `public/css/base.css` | Phase 5 | Next | Typography, reset, responsive sidebar + topbar layout shell |
-| `public/css/components.css` | Phase 5 | Next | KPI cards, badges, banners, tables, modals, notification drawer, toasts |
-| `public/js/config.js`, `api.js`, `ui.js` | Phase 5 | Next | Shared API client, navigation shell, notification bell, theme toggle, toasts |
-| `public/index.html`, `public/js/dashboard.js` | Phase 5 | Next | Expiry Dashboard (KPIs, Expired banner, Quick Renew modal, Upcoming & High-Priority Watchlist) |
+| `public/upload.html`, `public/js/upload.js` | Phase 6 | Next | Guided Upload with drag-drop dropzone, live Smart Priority preview & AES-256 + R2 indicator |
+| `public/gallery.html`, `public/js/gallery.js` | Phase 6 | Next | Secure Gallery with filters, frosted Sensitive card shield, Vault PIN unlock & decrypted modal viewer |
+| `public/reminders.html`, `public/js/reminders.js` | Phase 6 | Next | Smart Add Reminder builder, active reminders table, Notification & SMS Delivery Audit Log |
+| `public/settings.html`, `public/js/settings.js` | Phase 6 | Next | Owner profile (Email, Mobile for SMS, Vault Lock PIN), system status panel & Test Alert button |
 
 ---
 
