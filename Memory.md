@@ -9,10 +9,10 @@
 
 - **Last Updated:** 2026-12-04
 - **Current Branch:** `feature/docualert`
-- **Current Phase:** **Phase 5 Complete** → Ready to start **Phase 6: Guided Upload, Secure Gallery, Reminders & Settings UI**
-- **Overall Progress:** `5 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete`)
-- **Active File Being Worked On:** `None` (Next up: `public/upload.html`, `public/js/upload.js`, `public/gallery.html`, `public/js/gallery.js`, `public/reminders.html`, `public/js/reminders.js`, `public/settings.html`, `public/js/settings.js`)
-- **Current Blocker(s):** Local `.env` with real Cloudflare R2 bucket credentials & `ENCRYPTION_KEY` is still pending for live cloud bucket upload/decrypt testing (all automated Phase 1–5 checks passed).
+- **Current Phase:** **Phase 6 Complete** → Ready to start **Phase 7: Electron JS Desktop Application**
+- **Overall Progress:** `6 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete` — **Full Web App Complete!**)
+- **Active File Being Worked On:** `None` (Next up: `electron/preload.js`, `electron/main.js`, `electron/assets/`, `package.json` electron-builder config)
+- **Current Blocker(s):** Local `.env` with real Cloudflare R2 bucket credentials & `ENCRYPTION_KEY` is still pending for live cloud bucket upload/decrypt testing (all automated Phase 1–6 backend + frontend checks passed).
 
 ---
 
@@ -26,8 +26,8 @@
 | **Phase 3** | Document CRUD, Metadata & Expiry Engine | **Done** | `dateStatus.js` (timezone-safe status), `documentService.js` (CRUD + AES-256/R2 + dashboard aggregation + renewal), `routes/documents.js` (8 REST endpoints), mounted in `server.js` — verified |
 | **Phase 4** | Smart Reminder Engine & Multi-Channel Notifications | **Done** | `routes/user.js` (profile + Vault PIN auth), `services/notification.js` (In-App, Desktop queue, Nodemailer Email, High-Priority SMS live + demo audit), `services/reminder.js` (smart suggestions, deduplication, hourly scheduler), `routes/reminders.js`, `routes/notifications.js`, mounted in `server.js` — verified |
 | **Phase 5** | Frontend Design System & Expiry Dashboard | **Done** | `tokens.css` (Light/Dark), `base.css` (responsive shell), `components.css`, `config.js`, `api.js`, `ui.js` (theme, drawer, live bell, toasts, modals), `index.html` & `dashboard.js` (KPIs, Expired Banner, Quick Renew Modal, High-Priority Email+SMS Watchlist) — verified |
-| **Phase 6** | Guided Upload, Secure Gallery, Reminders & Settings UI | **Next** | `upload.html`, `gallery.html` (decrypted viewer + sensitive shield), `reminders.html`, `settings.html` |
-| **Phase 7** | Electron JS Desktop Application | **Pending** | `electron/main.js`, `preload.js`, System Tray, OS Notifications, `.exe` build |
+| **Phase 6** | Guided Upload, Secure Gallery, Reminders & Settings UI | **Done** | `upload.html`/`upload.js` (dropzone + Smart Priority + AES-256/R2 strip), `gallery.html`/`gallery.js` (sensitive privacy shield + Vault PIN unlock + decrypted viewer/edit/renew/delete), `reminders.html`/`reminders.js` (smart add + High-Priority SMS audit log), `settings.html`/`settings.js` (profile, PIN lock, health tiles, test alert) — verified |
+| **Phase 7** | Electron JS Desktop Application | **Next** | `electron/preload.js`, `electron/main.js`, System Tray, OS Notifications, Windows `.exe` build |
 | **Phase 8** | Testing, Render Live Deployment & Varsity Presentation Prep | **Pending** | `README.md`, GitHub push, Render Singapore deploy, final demo check |
 
 ---
@@ -79,18 +79,26 @@
 - Built Expiry Dashboard in `public/index.html` and `public/js/dashboard.js` featuring 4 clickable KPI cards, Urgent Expired Action Callout Banner, Expiry Radar table with status tabs & live search, High-Priority Watchlist with active Email + SMS indicators, Category counts, manual Check Reminders CTA, and Quick Renew Modal.
 - Verified all Phase 5 assets (`200 OK` + MIME types), zero hardcoded localhost URLs, all 29 dashboard DOM refs + 13 shell DOM refs matched in `index.html`, Light/Dark CSS tokens, and responsive breakpoints.
 
+### 2026-12-04 — Phase 6: Guided Upload, Secure Gallery, Reminders & Settings UI (`feature/docualert`)
+- Extended `public/css/components.css` with drag-drop zone, security assurance strip, radio choice cards, smart suggestion box, gallery grid, frosted sensitive privacy shields, decrypted viewer canvas, SMS audit payload bubbles, and settings status tiles.
+- Built `public/upload.html` + `public/js/upload.js` with drag-and-drop preview, all guided upload choices (Reminder Needed, Type, Sensitivity, Category, Dates, Priority, Connection Note), live Smart Priority & SMS channel preview, and multipart AES-256 + R2 upload.
+- Built `public/gallery.html` + `public/js/gallery.js` with multi-facet filter bar, frosted Sensitive card privacy shields, on-demand decrypted image/PDF modal viewer with automatic Blob URL revocation, seamless Owner Vault PIN unlock modal on `401 VAULT_LOCKED`, Edit modal, Renew modal, and permanent R2 Delete confirmation modal.
+- Built `public/reminders.html` + `public/js/reminders.js` with Smart Add Reminder builder, Active Reminders table (pause/resume/remove), manual Check Reminders trigger, and Notification & High-Priority SMS Delivery Audit Log displaying exact SMS payloads.
+- Built `public/settings.html` + `public/js/settings.js` with Owner profile & alert contacts (Email + Mobile SMS), channel toggles, Vault PIN lock management, live `/api/health` security tiles, and Send Test High-Priority Alert button.
+- Verified all 5 HTML pages & 5 JS controllers (`200 OK`, 172 page DOM refs + 65 shared shell refs matched, zero hardcoded `localhost`, zero browser `alert()`/`confirm()`).
+
 ---
 
 ## 4. Files Currently Being Worked On
 
-- *(Phase 5 complete — ready to begin Phase 6 remaining UI pages on next prompt.)*
+- *(Phase 6 complete — full DocuAlert Web UI ready! Ready to begin Phase 7 Electron Desktop App on next prompt.)*
 
 | File | Phase | Status | Notes |
 | --- | --- | --- | --- |
-| `public/upload.html`, `public/js/upload.js` | Phase 6 | Next | Guided Upload with drag-drop dropzone, live Smart Priority preview & AES-256 + R2 indicator |
-| `public/gallery.html`, `public/js/gallery.js` | Phase 6 | Next | Secure Gallery with filters, frosted Sensitive card shield, Vault PIN unlock & decrypted modal viewer |
-| `public/reminders.html`, `public/js/reminders.js` | Phase 6 | Next | Smart Add Reminder builder, active reminders table, Notification & SMS Delivery Audit Log |
-| `public/settings.html`, `public/js/settings.js` | Phase 6 | Next | Owner profile (Email, Mobile for SMS, Vault Lock PIN), system status panel & Test Alert button |
+| `electron/preload.js` | Phase 7 | Next | Safe `contextBridge` API (`contextIsolation: true`, `nodeIntegration: false`) |
+| `electron/main.js` | Phase 7 | Next | Embedded Express server launcher, `BrowserWindow`, Windows System Tray, native OS Notification polling |
+| `electron/assets/` | Phase 7 | Next | App icon for taskbar, tray & `.exe` installer |
+| `package.json` | Phase 7 | Next | Add `electron`, `electron-builder` devDependencies & Windows `.exe` build configuration |
 
 ---
 
