@@ -84,9 +84,9 @@
   --shadow-modal: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
 
   /* Shell Dimensions & Motion */
-  --sidebar-width: 248px;
-  --topbar-height: 64px;
-  --content-max-width: 1280px;
+  --sidebar-width: 228px;
+  --topbar-height: 58px;
+  --content-max-width: 1240px;
   --transition-fast: 150ms cubic-bezier(0.2, 0, 0, 1);
   --transition-base: 220ms cubic-bezier(0.2, 0, 0, 1);
 }
