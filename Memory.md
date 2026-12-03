@@ -107,6 +107,12 @@
 - Updated `frontend/js/api.js`, `frontend/js/ui.js`, and `frontend/css/base.css` with automatic session guard redirection (`login.html?next=...`), logged-in user avatar/profile card, and Sign Out button across all 5 app pages.
 - Verified full auth lifecycle (401 guard, signup, duplicate rejection, login, multi-user isolation, Vault PIN separation, logout revocation, 30 `auth.js` DOM bindings, and live Electron smoke test).
 
+### 2026-12-04 — Cloudflare D1 Serverless SQLite Integration (`feature/docualert`)
+- Implemented `backend/utils/d1.js` using Cloudflare's official D1 HTTP REST API (zero extra npm packages) with automatic schema creation for 5 relational SQLite tables: `users`, `documents`, `reminders`, `notifications`, and `app_settings`.
+- Integrated D1 seamlessly into `backend/utils/storage.js` (uses Cloudflare D1 SQLite automatically when `D1_DATABASE_ID` + `CLOUDFLARE_API_TOKEN` are set, with atomic local JSON fallback for isolated tests / offline mode).
+- Exposed `d1Configured` and `databaseProvider` in `GET /api/health` (`server.js`) and updated `.env.example` & `README.md`.
+- Configured local `.env` with `docualert-db` and ran live SQL verification (all 5 tables created in Cloudflare D1, live Signup/Login/Cleanup passed, `/api/health` reports `databaseProvider: "cloudflare-d1-sqlite"`).
+
 ---
 
 ## 4. Files Currently Being Worked On
