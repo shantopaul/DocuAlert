@@ -16,43 +16,76 @@
       .replace(/'/g, '&#39;');
   }
 
-  function applyTheme(theme) {
-    const resolved = theme === 'dark' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', resolved);
-    try {
-      global.localStorage.setItem(THEME_STORAGE_KEY, resolved);
-    } catch (_) {
-      // Ignore storage errors
-    }
+  const SUN_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="M4.93 4.93l1.41 1.41" /><path d="M17.66 17.66l1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="M6.34 17.66l-1.41 1.41" /><path d="M19.07 4.93l-1.41 1.41" /></svg>';
+
+  const MOON_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>';
+
+  function syncThemeButton(theme) {
     const toggleBtn = document.getElementById('theme-toggle-btn');
-    if (toggleBtn) {
-      toggleBtn.setAttribute(
-        'aria-label',
-        resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
-      );
-      toggleBtn.setAttribute('title', resolved === 'dark' ? 'Light mode' : 'Dark mode');
+    if (!toggleBtn) return;
+    const isDark = theme === 'dark';
+    toggleBtn.innerHTML = isDark ? SUN_ICON_SVG : MOON_ICON_SVG;
+    toggleBtn.setAttribute(
+      'aria-label',
+      isDark ? 'Switch to light theme' : 'Switch to dark theme'
+    );
+    toggleBtn.setAttribute(
+      'title',
+      isDark ? 'Switch to Light mode' : 'Switch to Dark mode'
+    );
+  }
+
+  function applyTheme(theme, persist = true) {
+    const resolved = theme === 'dark' ? 'dark' : 'light';
+    const root = document.documentElement;
+    const isChanging = root.getAttribute('data-theme') !== resolved;
+
+    if (isChanging) {
+      root.classList.add('theme-switching');
+      root.setAttribute('data-theme', resolved);
+      root.style.colorScheme = resolved;
+      // Force single atomic repaint before restoring interactive transitions
+      void root.offsetHeight;
+      global.requestAnimationFrame(() => {
+        root.classList.remove('theme-switching');
+      });
+    } else {
+      root.style.colorScheme = resolved;
     }
+
+    if (persist) {
+      try {
+        global.localStorage.setItem(THEME_STORAGE_KEY, resolved);
+      } catch (_) {
+        // Ignore storage errors
+      }
+    }
+
+    syncThemeButton(resolved);
   }
 
   function initTheme() {
-    let saved = 'light';
-    try {
-      saved = global.localStorage.getItem(THEME_STORAGE_KEY) || '';
-    } catch (_) {
-      saved = '';
-    }
-    if (!saved && global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches) {
-      saved = 'dark';
-    }
-    applyTheme(saved === 'dark' ? 'dark' : 'light');
+    const current =
+      document.documentElement.getAttribute('data-theme') === 'dark'
+        ? 'dark'
+        : 'light';
+    syncThemeButton(current);
 
     const toggleBtn = document.getElementById('theme-toggle-btn');
     if (toggleBtn) {
       toggleBtn.addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme');
-        applyTheme(current === 'dark' ? 'light' : 'dark');
+        const active = document.documentElement.getAttribute('data-theme');
+        applyTheme(active === 'dark' ? 'light' : 'dark', true);
       });
     }
+
+    global.addEventListener('storage', (e) => {
+      if (e.key === THEME_STORAGE_KEY && (e.newValue === 'dark' || e.newValue === 'light')) {
+        applyTheme(e.newValue, false);
+      }
+    });
   }
 
   function initMobileDrawer() {
