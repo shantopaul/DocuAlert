@@ -8,10 +8,11 @@
 ## 1. Current Status Snapshot
 
 - **Last Updated:** 2026-12-04
-- **Current Phase:** Pre-Coding / Documentation Complete → Ready to start **Phase 1: Project Foundation & Server Skeleton**
-- **Overall Progress:** `0 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete`)
-- **Active File Being Worked On:** `None` (Next up: `package.json`, `.gitignore`, `.env.example`, `server.js`)
-- **Current Blocker(s):** None (Cloudflare R2 credentials & `ENCRYPTION_KEY` will be needed in `.env` before live R2 verification in Phase 2)
+- **Current Branch:** `feature/docualert`
+- **Current Phase:** **Phase 7 Complete** → Ready to start **Phase 8: Testing, Render Live Deployment & Varsity Presentation Prep**
+- **Overall Progress:** `7 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete` — **Web App + Electron Windows `.exe` Complete!**)
+- **Active File Being Worked On:** `None` (Next up: `README.md`, end-to-end pre-deploy verification, Render Singapore live deploy)
+- **Current Blocker(s):** Local `.env` / Render environment variables (`ENCRYPTION_KEY`, `R2_*`, optional `EMAIL_*` & `SMS_*`) needed for live cloud deployment verification in Phase 8.
 
 ---
 
@@ -20,14 +21,14 @@
 | Phase | Name | Status | Notes |
 | --- | --- | --- | --- |
 | **Phase 0** | Pre-Coding Documentation (`PRD`, `Architecture`, `Rules`, `Phases`, `Design`, `Memory`) | **Done** | All 6 planning documents created from `docualert-details.md` & `docualert-live-deploy.md` |
-| **Phase 1** | Project Foundation & Server Skeleton | **Pending** | Next up — initialize `package.json`, folders, `server.js`, `storage.js`, `constants.js` |
-| **Phase 2** | Core Security — AES-256 Encryption & Cloudflare R2 | **Pending** | `encryption.js`, `r2.js`, `upload.js` (memoryStorage), `auth.js` |
-| **Phase 3** | Document CRUD, Metadata & Expiry Engine | **Pending** | `dateStatus.js`, `routes/documents.js`, Renewal endpoint |
-| **Phase 4** | Smart Reminder Engine & Multi-Channel Notifications | **Pending** | `services/reminder.js`, `services/notification.js` (In-App, Email, High-Priority SMS), `routes/user.js` |
-| **Phase 5** | Frontend Design System & Expiry Dashboard | **Pending** | `tokens.css`, `base.css`, `components.css`, `index.html`, `dashboard.js` |
-| **Phase 6** | Guided Upload, Secure Gallery, Reminders & Settings UI | **Pending** | `upload.html`, `gallery.html`, `reminders.html`, `settings.html` |
-| **Phase 7** | Electron JS Desktop Application | **Pending** | `electron/main.js`, `preload.js`, System Tray, OS Notifications, `.exe` build |
-| **Phase 8** | Testing, Render Live Deployment & Varsity Presentation Prep | **Pending** | `README.md`, GitHub push, Render Singapore deploy, final demo check |
+| **Phase 1** | Project Foundation & Server Skeleton | **Done** | Root `package.json`, `.gitignore`, `.env.example`, folder scaffold, `constants.js`, atomic `storage.js`, `errorHandler.js`, `server.js`, starter `public/index.html` — verified (`npm audit` 0 vulnerabilities, `/api/health` 200 OK) |
+| **Phase 2** | Core Security — AES-256 Encryption & Cloudflare R2 | **Done** | `encryption.js` (AES-256-GCM + unique 12-byte IV), `r2.js` (private S3-compatible client), `upload.js` (memoryStorage + magic-byte signature validation), `auth.js` (scrypt PIN + vault sessions), startup fail-fast checks — verified |
+| **Phase 3** | Document CRUD, Metadata & Expiry Engine | **Done** | `dateStatus.js` (timezone-safe status), `documentService.js` (CRUD + AES-256/R2 + dashboard aggregation + renewal), `routes/documents.js` (8 REST endpoints), mounted in `server.js` — verified |
+| **Phase 4** | Smart Reminder Engine & Multi-Channel Notifications | **Done** | `routes/user.js` (profile + Vault PIN auth), `services/notification.js` (In-App, Desktop queue, Nodemailer Email, High-Priority SMS live + demo audit), `services/reminder.js` (smart suggestions, deduplication, hourly scheduler), `routes/reminders.js`, `routes/notifications.js`, mounted in `server.js` — verified |
+| **Phase 5** | Frontend Design System & Expiry Dashboard | **Done** | `tokens.css` (Light/Dark), `base.css` (responsive shell), `components.css`, `config.js`, `api.js`, `ui.js` (theme, drawer, live bell, toasts, modals), `index.html` & `dashboard.js` (KPIs, Expired Banner, Quick Renew Modal, High-Priority Email+SMS Watchlist) — verified |
+| **Phase 6** | Guided Upload, Secure Gallery, Reminders & Settings UI | **Done** | `upload.html`/`upload.js` (dropzone + Smart Priority + AES-256/R2 strip), `gallery.html`/`gallery.js` (sensitive privacy shield + Vault PIN unlock + decrypted viewer/edit/renew/delete), `reminders.html`/`reminders.js` (smart add + High-Priority SMS audit log), `settings.html`/`settings.js` (profile, PIN lock, health tiles, test alert) — verified |
+| **Phase 7** | Electron JS Desktop Application | **Done** | `electron/assets/icon.png` & `icon.ico`, hardened `preload.js` (`contextIsolation: true`), `main.js` (embedded Express launcher, System Tray background mode, Windows native OS notifications), `electron-builder` config — verified live Electron launch (`ELECTRON_SMOKE_OK`) + built `dist/DocuAlert-1.0.0-win-x64.exe` (106.28 MB) |
+| **Phase 8** | Testing, Render Live Deployment & Varsity Presentation Prep | **Next** | `README.md`, full E2E verification, Render Singapore deploy guide & checklist |
 
 ---
 
@@ -43,18 +44,72 @@
 - Created `Memory.md` — initialized living progress tracker.
 - Connected local Git repository (`main` branch) to private GitHub remote `https://github.com/shantopaul/DocuAlert.git` and pushed initial documentation suite.
 
+### 2026-12-04 — Phase 1: Project Foundation & Server Skeleton (`feature/docualert`)
+- Initialized root `package.json`, `.gitignore`, and `.env.example`; installed core dependencies (`express`, `dotenv`, `multer@2.x`, `@aws-sdk/client-s3`, `nodemailer@10.x`, `cors`) with `0` `npm audit` vulnerabilities.
+- Scaffolded directory structure (`public/css`, `public/js`, `backend/config`, `backend/middleware`, `backend/routes`, `backend/utils`, `backend/services`, `backend/data`, `electron/assets`) and implemented immutable domain constants in `backend/config/constants.js`.
+- Implemented serialized atomic JSON persistence layer in `backend/utils/storage.js` (auto-bootstraps `documents.json`, `reminders.json`, `notifications.json`, `user.json`).
+- Implemented `AppError`, `asyncHandler`, `notFoundHandler`, and centralized JSON `errorHandler` in `backend/middleware/errorHandler.js`.
+- Implemented Express server entry point in `server.js` (honors `process.env.PORT || 3000`, serves `public/`, exposes `GET /api/health` with safe boolean readiness flags) and starter `public/index.html`.
+- Verified all Phase 1 tasks via automated assertions (constants, 10 concurrent atomic writes, `/api/health` 200 OK, `/api/unknown` 404 JSON, malformed JSON 400 handling, static `/` 200 OK, and live `PORT=4123 node server.js` smoke test).
+
+### 2026-12-04 — Phase 2: Core Security — AES-256 Encryption & Cloudflare R2 (`feature/docualert`)
+- Implemented `backend/utils/encryption.js` (`aes-256-gcm`, 256-bit key validation, unique random 12-byte IV per upload, 16-byte GCM auth tag tamper detection, zero secret leakage).
+- Implemented `backend/utils/r2.js` (`@aws-sdk/client-s3` targeting private Cloudflare R2 endpoint, `vault/<docId>/<timestamp>.enc` opaque keys, `application/octet-stream` uploads, stream-to-Buffer downloads, permanent deletes, and `checkR2Connection`).
+- Implemented `backend/middleware/upload.js` (strict `multer.memoryStorage()`, 10 MB limit, MIME allowlist, and JPEG/PNG/WebP/PDF magic-byte signature verification — zero local disk writes).
+- Implemented `backend/middleware/auth.js` (`scrypt` + `timingSafeEqual` owner Vault PIN verification, expiring bearer session tokens, and `requireVaultAccess` middleware).
+- Wired `encryption.js` & `r2.js` checks into `server.js` health flags and production fail-fast startup validation.
+- Verified all Phase 2 security requirements via automated test suite (AES-256-GCM round-trip, IV uniqueness, 1-byte ciphertext & authTag tamper rejection, wrong/missing key rejection, mock R2 S3 upload/download/delete/404, memory-only multipart upload, spoofed MIME & >10 MB rejection, Vault PIN & session auth, production fail-fast check).
+
+### 2026-12-04 — Phase 3: Document CRUD, Metadata & Expiry Engine (`feature/docualert`)
+- Implemented `backend/utils/dateStatus.js` (strict `YYYY-MM-DD` UTC-midnight parser, timezone-safe `getDaysRemaining`, priority-aware `computeDocumentStatus`, sanitized `toPublicDocument`, and `sortSoonestExpiringFirst`).
+- Implemented `backend/services/documentService.js` (metadata validation, smart defaults, AES-256-GCM + R2 upload/decrypt/replace/delete orchestration with rollback protection, auto-synced reminder records, dashboard aggregation, and expired-document renewal with milestone reset).
+- Implemented `backend/routes/documents.js` exposing all 8 `/api/documents` endpoints (`GET /dashboard`, `GET /`, `POST /`, `GET /:id`, `GET /:id/file` with `requireVaultAccess` + `Cache-Control: no-store`, `PUT /:id`, `POST /:id/renew`, `DELETE /:id`) and mounted in `server.js`.
+- Verified all Phase 3 endpoints end-to-end (upload, encryption, filtering, soonest-first sorting, dashboard KPIs, decrypted file streaming, file replacement + old R2 cleanup, renewal transitioning `Expired → Valid` + milestone reset, R2 + reminder deletion, and live `server.js` mount check).
+
+### 2026-12-04 — Phase 4: Smart Reminder Engine & Multi-Channel Notifications (`feature/docualert`)
+- Implemented `backend/routes/user.js` (`GET/PUT /api/user` with email/mobile validation & scrypt PIN hashing, `POST /api/user/auth` session issuance, `POST /api/user/lock`).
+- Implemented `backend/services/notification.js` (In-App notification writer, Electron desktop queue, Nodemailer styled HTML/text Email sender, and Supervisor-requested High-Priority SMS sender supporting Twilio live API + Demo Audit Log fallback with non-blocking error isolation).
+- Implemented `backend/services/reminder.js` (smart type/category priority recommendation engine, reminder CRUD synchronized with documents, milestone deduplication engine, hourly + startup scheduler with clean shutdown).
+- Implemented `backend/routes/reminders.js` (`POST /suggest`, `POST /run-check`, `GET/POST/PUT/DELETE`) and `backend/routes/notifications.js` (`GET /`, `GET /desktop-pending`, `PATCH /read-all`, `PATCH /:id/read`, `POST /test`), mounted all in `server.js`.
+- Verified all Phase 4 features end-to-end (user profile/PIN auth, smart suggestions for High/Medium/Low, run-check triggering alerts with zero duplicate spam on repeat run, atomic Electron desktop queue consumption, High-priority SMS demo audit log, injected live Email/SMS dispatch, and non-blocking SMTP/SMS failure isolation).
+
+### 2026-12-04 — Phase 5: Frontend Design System & Expiry Dashboard (`feature/docualert`)
+- Implemented pure vanilla CSS design system from `Design.md`: `public/css/tokens.css` (Light + Dark `[data-theme="dark"]` tokens), `public/css/base.css` (responsive desktop sidebar + sticky topbar + mobile slide-over drawer), and `public/css/components.css` (KPI cards, Expired Banner, badges, channel chips, tables, watchlist, modals, notification drawer, forms, toasts).
+- Implemented shared frontend core: `public/js/config.js` (dynamic `API_BASE_URL`, zero hardcoded localhost), `public/js/api.js` (centralized fetch + Bearer vault token + Blob decryption client), and `public/js/ui.js` (XSS-safe escaping, theme persistence, live notification bell & drawer, AES-256 + R2 sidebar health pill, toasts, modals).
+- Built Expiry Dashboard in `public/index.html` and `public/js/dashboard.js` featuring 4 clickable KPI cards, Urgent Expired Action Callout Banner, Expiry Radar table with status tabs & live search, High-Priority Watchlist with active Email + SMS indicators, Category counts, manual Check Reminders CTA, and Quick Renew Modal.
+- Verified all Phase 5 assets (`200 OK` + MIME types), zero hardcoded localhost URLs, all 29 dashboard DOM refs + 13 shell DOM refs matched in `index.html`, Light/Dark CSS tokens, and responsive breakpoints.
+
+### 2026-12-04 — Phase 6: Guided Upload, Secure Gallery, Reminders & Settings UI (`feature/docualert`)
+- Extended `public/css/components.css` with drag-drop zone, security assurance strip, radio choice cards, smart suggestion box, gallery grid, frosted sensitive privacy shields, decrypted viewer canvas, SMS audit payload bubbles, and settings status tiles.
+- Built `public/upload.html` + `public/js/upload.js` with drag-and-drop preview, all guided upload choices (Reminder Needed, Type, Sensitivity, Category, Dates, Priority, Connection Note), live Smart Priority & SMS channel preview, and multipart AES-256 + R2 upload.
+- Built `public/gallery.html` + `public/js/gallery.js` with multi-facet filter bar, frosted Sensitive card privacy shields, on-demand decrypted image/PDF modal viewer with automatic Blob URL revocation, seamless Owner Vault PIN unlock modal on `401 VAULT_LOCKED`, Edit modal, Renew modal, and permanent R2 Delete confirmation modal.
+- Built `public/reminders.html` + `public/js/reminders.js` with Smart Add Reminder builder, Active Reminders table (pause/resume/remove), manual Check Reminders trigger, and Notification & High-Priority SMS Delivery Audit Log displaying exact SMS payloads.
+- Built `public/settings.html` + `public/js/settings.js` with Owner profile & alert contacts (Email + Mobile SMS), channel toggles, Vault PIN lock management, live `/api/health` security tiles, and Send Test High-Priority Alert button.
+- Verified all 5 HTML pages & 5 JS controllers (`200 OK`, 172 page DOM refs + 65 shared shell refs matched, zero hardcoded `localhost`, zero browser `alert()`/`confirm()`).
+
+### 2026-12-04 — Phase 7: Electron JS Desktop Application (`feature/docualert`)
+- Generated 256×256 DocuAlert Vault Shield desktop icons (`electron/assets/icon.png` and `electron/assets/icon.ico`).
+- Implemented hardened `electron/preload.js` using `contextBridge.exposeInMainWorld('docuAlertDesktop', ...)` with `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`.
+- Implemented `electron/main.js` with single-instance lock, writable `userData` storage when packaged, embedded Express backend launcher (with optional `DOCUALERT_REMOTE_URL` remote mode), Windows System Tray background operation (hide-to-tray on close), and 30-second `/api/notifications/desktop-pending` native OS Notification polling.
+- Added `electron` + `electron-builder` `devDependencies` (production `npm audit --omit=dev` remains `0` vulnerabilities) and configured `package.json` `"build"` for portable Windows x64 `.exe` packaging.
+- Verified real Electron runtime launch (`ELECTRON_SMOKE_OK` with `DocuAlert — Expiry Dashboard` & `/api/health === "ok"`) and built standalone `dist/DocuAlert-1.0.0-win-x64.exe` (106.28 MB, gitignored).
+
+### 2026-12-04 — Root Folder Standardization (`backend/`, `frontend/`, `desktop/`)
+- Renamed `public/` → `frontend/` and `electron/` → `desktop/` via `git mv` so root directories read cleanly as `backend/`, `frontend/`, and `desktop/`.
+- Updated `server.js` static path (`frontend/`), `package.json` scripts (`desktop` & `electron` → `desktop/main.js`) and `electron-builder` file/icon paths, plus updated `Architecture.md`, `Rules.md`, `Design.md`, and `Phases.md`.
+- Verified web server static serving (`200 OK` on all 5 pages + assets) and live Electron smoke test (`desktop/main.js` → `ELECTRON_SMOKE_OK`).
+- Created comprehensive root `README.md` documenting full project overview, features, fixed stack, AES-256 + Cloudflare R2 pipeline, `backend/`/`frontend/`/`desktop/` structure, Smart Priority matrix, REST API reference, local setup, Electron `.exe` build, Render deploy guide, and security summary.
+
 ---
 
 ## 4. Files Currently Being Worked On
 
-- *(No source code files in progress yet — ready to begin Phase 1.)*
+- *(Phase 7 complete — ready to begin final Phase 8 polish, E2E test suite, and Render live deploy readiness!)*
 
 | File | Phase | Status | Notes |
 | --- | --- | --- | --- |
-| `package.json` | Phase 1 | Next | Root manifest, dependencies, `start` & `electron` scripts |
-| `.gitignore` | Phase 1 | Next | Exclude `node_modules/`, `.env`, `dist/` |
-| `.env.example` | Phase 1 | Next | Document `ENCRYPTION_KEY`, `R2_*`, `EMAIL_*`, `SMS_*` |
-| `server.js` | Phase 1 | Next | Express entry point serving `public/` & `/api/health` |
+| `README.md` | Phase 8 | Next | Complete setup, AES-256 + Cloudflare R2 guide, Electron `.exe` guide, and Render Singapore deploy docs |
+| `render.yaml` *(optional)* / Pre-deploy checks | Phase 8 | Next | Full E2E smoke test suite + Final Live Check verification |
 
 ---
 
@@ -63,13 +118,13 @@
 1. **Storage Reconciliation (`docualert-details.md` overrides older local disk notes in `docualert-live-deploy.md`):** Uploaded document images/files MUST be AES-256-GCM encrypted in memory (`multer.memoryStorage()`) and stored strictly in a **private Cloudflare R2 bucket**—never in a local `uploads/` folder. This also solves Render Free Tier ephemeral disk resets.
 2. **Encryption Cipher Choice:** Standardized on Node.js built-in `aes-256-gcm` with a fresh 12-byte random IV per file and stored 16-byte authTag for tamper detection.
 3. **Supervisor-Requested SMS Feature:** High-priority documents trigger **Email + In-App + Desktop + SMS**. When `SMS_API_KEY` is configured, live SMS dispatches via gateway; when unconfigured during local/varsity demo, the SMS service records a full structured Demo Audit entry in notifications so the exact SMS trigger and payload remain demonstrable.
-4. **Fixed Stack Discipline:** Vanilla HTML5, CSS3, ES6 JavaScript, Node.js (Express), Electron JS, AES-256, Cloudflare R2 inside a single root folder. No React/Tailwind/external DB frameworks.
+4. **Fixed Stack Discipline:** Vanilla HTML5, CSS3, ES6 JavaScript, Node.js (Express), Electron JS, AES-256, Cloudflare R2 inside a single root folder organized into `backend/`, `frontend/`, and `desktop/`. No React/Tailwind/external DB frameworks.
 
 ---
 
 ## 6. Environment & Credentials Readiness Checklist
 
-- [ ] Node.js v18/v20 installed locally
+- [x] Node.js v18/v20+ installed locally (verified `v24.22.1`, npm `11.7.0`)
 - [ ] Local `.env` created from `.env.example` (never committed)
 - [ ] `ENCRYPTION_KEY` generated (64 hex chars / 32 bytes)
 - [ ] Cloudflare R2 private bucket created & `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` added

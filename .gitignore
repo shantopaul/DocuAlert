@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Environment secrets (NEVER commit)
+.env
+.env.local
+.env.*.local
+
+# Electron build outputs
+dist/
+out/
+
+# Local runtime metadata & temp files
+backend/data/*.json
+backend/data/*.tmp
+
+# Logs & OS artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

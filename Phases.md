@@ -15,7 +15,7 @@
 | **Phase 4** | Smart Reminder & Multi-Channel Notifications | Category/type priority intelligence, hourly scheduler, In-App, Email (Nodemailer), High-Priority SMS (live + demo audit), User Profile API |
 | **Phase 5** | Frontend Design System & Core UI Shell | `tokens.css`, `base.css`, `components.css`, navigation shell, theme support, shared `config.js` / `api.js` / `ui.js`, Expiry Dashboard (`index.html`) |
 | **Phase 6** | Guided Upload, Secure Gallery, Reminders & Settings UI | `upload.html`, `gallery.html` (decrypted viewer + sensitive guard), `reminders.html`, `settings.html`, notification drawer & quick renew modal |
-| **Phase 7** | Electron JS Desktop Application | `electron/main.js` + `preload.js`, embedded backend launch, System Tray background mode, native OS notifications, `.exe` build via `electron-builder` |
+| **Phase 7** | Electron JS Desktop Application | `desktop/main.js` + `preload.js`, embedded backend launch, System Tray background mode, native OS notifications, `.exe` build via `electron-builder` |
 | **Phase 8** | Testing, Render Live Deployment & Varsity Presentation Prep | End-to-end verification, Render Singapore live deploy, GitHub repo polish, `README.md`, Supervisor demo checklist |
 
 ---
@@ -27,10 +27,10 @@
 ### Tasks
 1. Initialize single root `package.json` with scripts (`start`, `dev`, `electron`, `build:win`) and core dependencies (`express`, `dotenv`, `multer`, `@aws-sdk/client-s3`, `nodemailer`, `cors`).
 2. Create `.gitignore` (`node_modules/`, `.env`, `dist/`, `*.log`, `.DS_Store`) and `.env.example` listing all required keys without real values.
-3. Create folder structure: `public/`, `backend/config/`, `backend/middleware/`, `backend/routes/`, `backend/utils/`, `backend/services/`, `backend/data/`, `electron/`.
+3. Create folder structure: `frontend/`, `backend/config/`, `backend/middleware/`, `backend/routes/`, `backend/utils/`, `backend/services/`, `backend/data/`, `desktop/`.
 4. Implement `backend/config/constants.js` (categories, document types, priority rules, smart type→priority mappings, allowed MIME types, max file size).
 5. Implement `backend/utils/storage.js` (atomic JSON file reader/writer with default bootstrapping for `documents.json`, `reminders.json`, `notifications.json`, `user.json`).
-6. Implement `backend/middleware/errorHandler.js` and `server.js` (Express setup, `process.env.PORT || 3000`, static serving for `public/`, `GET /api/health`).
+6. Implement `backend/middleware/errorHandler.js` and `server.js` (Express setup, `process.env.PORT || 3000`, static serving for `frontend/`, `GET /api/health`).
 
 ### Verification (Definition of Done)
 - [ ] `npm install` succeeds cleanly from the root folder.
@@ -123,9 +123,9 @@
 **Goal:** Implement the visual design system (`Design.md`) in clean vanilla CSS and build the primary Expiry Dashboard (`index.html`).
 
 ### Tasks
-1. Create `public/css/tokens.css`, `public/css/base.css`, and `public/css/components.css` strictly adhering to `Design.md` (colors, Light/Dark themes, typography, status badges, responsive sidebar + mobile nav).
-2. Create `public/js/config.js` (dynamic `API_BASE_URL`), `public/js/api.js` (centralized fetch + error handling), and `public/js/ui.js` (shared shell, active navigation, notification bell dropdown, toast notifications, theme toggle).
-3. Build `public/index.html` & `public/js/dashboard.js`:
+1. Create `frontend/css/tokens.css`, `frontend/css/base.css`, and `frontend/css/components.css` strictly adhering to `Design.md` (colors, Light/Dark themes, typography, status badges, responsive sidebar + mobile nav).
+2. Create `frontend/js/config.js` (dynamic `API_BASE_URL`), `frontend/js/api.js` (centralized fetch + error handling), and `frontend/js/ui.js` (shared shell, active navigation, notification bell dropdown, toast notifications, theme toggle).
+3. Build `frontend/index.html` & `frontend/js/dashboard.js`:
    - 4 KPI Cards: Total Documents, Expired, Expiring Soon, Valid.
    - Urgent Expired Action Banner with direct **"Renew Now"** modal trigger.
    - Upcoming Expiries table/list sorted soonest-first with countdown pills and category/sensitivity badges.
@@ -144,18 +144,18 @@
 **Goal:** Complete all remaining user-facing pages so every core workflow works seamlessly in the browser.
 
 ### Tasks
-1. **Guided Upload (`public/upload.html` + `public/js/upload.js`):**
+1. **Guided Upload (`frontend/upload.html` + `frontend/js/upload.js`):**
    - Drag-and-drop / file picker with local client-side image preview before encryption.
    - Step-by-step metadata controls: Reminder Needed (`Yes`/`No`), Document Type, Sensitivity (`Sensitive` / `Non-sensitive`), Category, Issue & Expiry Dates, Smart-suggested Priority badge (auto-updates as Type/Category changes), and Connection/Relation Note.
    - Clear visual indicator: *"Protected with AES-256 Encryption → Private Cloudflare R2"*.
-2. **Secure Gallery (`public/gallery.html` + `public/js/gallery.js`):**
+2. **Secure Gallery (`frontend/gallery.html` + `frontend/js/gallery.js`):**
    - Filter bar (Status, Category, Sensitivity, Priority, Search).
    - Sensitive documents display a frosted/masked card state with a shield icon until explicitly opened by owner.
    - Decrypted Document Modal Viewer (supports images & PDF preview, metadata summary, Edit, Renew, and Delete with confirmation dialog).
-3. **Smart Reminders (`public/reminders.html` + `public/js/reminders.js`):**
+3. **Smart Reminders (`frontend/reminders.html` + `frontend/js/reminders.js`):**
    - Smart Add Reminder form that calls `/api/reminders/suggest` live to display why a priority and channel set (including SMS for High) were recommended.
    - Active reminders list + Notification & SMS Delivery Audit History panel.
-4. **Settings & User Profile (`public/settings.html` + `public/js/settings.js`):**
+4. **Settings & User Profile (`frontend/settings.html` + `frontend/js/settings.js`):**
    - Edit Name, Email, Mobile Number (for SMS alerts), and optional Vault PIN lock.
    - System status panel (AES-256 active, Cloudflare R2 connected, Email status, SMS status) + **"Send Test Alert"** button.
 
@@ -171,12 +171,12 @@
 **Goal:** Wrap DocuAlert into a native Windows desktop app with background tray operation and native OS notifications.
 
 ### Tasks
-1. Create `electron/preload.js` exposing a minimal, safe `window.docuAlertDesktop` bridge via `contextBridge`.
-2. Create `electron/main.js`:
+1. Create `desktop/preload.js` exposing a minimal, safe `window.docuAlertDesktop` bridge via `contextBridge`.
+2. Create `desktop/main.js`:
    - Launches embedded Express backend (or connects to configured live URL) and waits until `/api/health` is ready before showing `BrowserWindow`.
    - Adds Windows **System Tray** icon with menu (`Open DocuAlert`, `Check Expiries Now`, `Quit`) so closing the window keeps reminders active in the background.
    - Polls `/api/notifications/desktop-pending` periodically and triggers native Electron `new Notification({ title, body })` alerts (clicking notification focuses the app).
-3. Add app icon asset in `electron/assets/` and configure `"build"` metadata in root `package.json` for `electron-builder`.
+3. Add app icon asset in `desktop/assets/` and configure `"build"` metadata in root `package.json` for `electron-builder`.
 4. Verify `npm run electron` locally and build `.exe` with `npm run build:win`.
 
 ### Verification (Definition of Done)

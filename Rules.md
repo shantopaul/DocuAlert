@@ -19,7 +19,7 @@
 
 ### 2.1 Approved Runtime & Core Technologies
 - **Frontend:** Semantic HTML5, modern CSS3 (Custom Properties, Grid, Flexbox), Vanilla ES6+ JavaScript (`fetch`, `async/await`, DOM APIs).
-- **Backend:** Node.js (v18 or v20 LTS) using CommonJS or ESM consistently across the entire backend (prefer **CommonJS** `require/module.exports` for simplest compatibility with `server.js` and `electron/main.js`).
+- **Backend:** Node.js (v18 or v20 LTS) using CommonJS or ESM consistently across the entire backend (prefer **CommonJS** `require/module.exports` for simplest compatibility with `server.js` and `desktop/main.js`).
 - **Desktop:** Electron JS with `contextIsolation: true` and `nodeIntegration: false` in renderer windows.
 - **Cryptography:** Node.js built-in `crypto` module (`aes-256-gcm`, `crypto.randomBytes`, `crypto.randomUUID`, `crypto.scryptSync` / `timingSafeEqual`).
 
@@ -27,7 +27,7 @@
 
 | Package | Purpose | Notes |
 | --- | --- | --- |
-| `express` | HTTP server, static file hosting (`public/`), REST API routing | Keep middleware lean and explicit |
+| `express` | HTTP server, static file hosting (`frontend/`), REST API routing | Keep middleware lean and explicit |
 | `dotenv` | Load environment variables from `.env` in development | Never override Render production env vars |
 | `multer` | Parse `multipart/form-data` uploads | **MUST** use `multer.memoryStorage()` only |
 | `@aws-sdk/client-s3` | S3-compatible client for Cloudflare R2 (`PutObject`, `GetObject`, `DeleteObject`) | Official AWS SDK v3 modular client |
@@ -51,12 +51,12 @@
 
 ### 3.2 Prohibited Code & Security Patterns
 - **Never hardcode `PORT`:** Always use `const PORT = process.env.PORT || 3000;`.
-- **Never hardcode backend URLs in frontend JS:** Always read from `public/js/config.js` (defaulting to `""` / same-origin for unified Render deployment).
+- **Never hardcode backend URLs in frontend JS:** Always read from `frontend/js/config.js` (defaulting to `""` / same-origin for unified Render deployment).
 - **Never use `multer.diskStorage()`:** Raw uploaded files must stay in RAM buffers until encrypted and shipped to R2.
 - **Never create public R2 links or presigned raw URLs:** R2 stores ciphertext only; decryption happens exclusively inside the authenticated backend route.
 - **Never use `innerHTML` with untrusted user input:** Prevent XSS by using `textContent`, `document.createElement`, or strict HTML escaping on document names, types, and connection notes.
 - **Never expose stack traces or secret env values in API responses:** Log internal details on the server; send clean, sanitized messages to clients.
-- **Never enable `nodeIntegration: true` in Electron `BrowserWindow`:** Always isolate renderer processes and expose minimal capabilities through `electron/preload.js` via `contextBridge`.
+- **Never enable `nodeIntegration: true` in Electron `BrowserWindow`:** Always isolate renderer processes and expose minimal capabilities through `desktop/preload.js` via `contextBridge`.
 
 ---
 
@@ -99,7 +99,7 @@
   - **Email / SMS failures (Non-Blocking):** Never crash the reminder scheduler or document upload if Gmail SMTP or an SMS provider fails or is unconfigured. Catch the error, log the failure reason in the notification audit entry, and ensure In-App + Desktop alerts still succeed.
 
 ### 5.2 Frontend Error Handling
-- All API calls go through `public/js/api.js`, which checks `response.ok`, parses `{ error.message }`, and throws a structured `ApiError`.
+- All API calls go through `frontend/js/api.js`, which checks `response.ok`, parses `{ error.message }`, and throws a structured `ApiError`.
 - Display clear, non-intrusive toast notifications or inline form validation errors—never leave buttons stuck in a disabled loading state (always reset UI state in `finally`).
 - Never use jarring browser `alert()` for standard feedback; use styled toast notifications and confirmation modals.
 

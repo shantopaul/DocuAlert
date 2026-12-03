@@ -12,16 +12,16 @@ The project operates under a **strictly fixed stack** so that both the **Web ver
 
 | Layer | Technology | Role / Implementation |
 | --- | --- | --- |
-| **Frontend (UI)** | **HTML5, CSS3, Vanilla JavaScript (ES6+)** | Responsive multi-page / view-based UI inside `public/` — zero frontend frameworks. |
-| **Backend (Server)** | **Node.js (v18 / v20 LTS)** + **Express.js** | REST API, static asset hosting (`public/`), business logic, AES-256 crypto, R2 SDK, reminder scheduler. |
-| **Desktop App** | **Electron JS** (`electron/`) | Native Windows desktop shell wrapping the same frontend + system tray + native OS notifications. |
+| **Frontend (UI)** | **HTML5, CSS3, Vanilla JavaScript (ES6+)** | Responsive multi-page / view-based UI inside `frontend/` — zero frontend frameworks. |
+| **Backend (Server)** | **Node.js (v18 / v20 LTS)** + **Express.js** | REST API, static asset hosting (`frontend/`), business logic, AES-256 crypto, R2 SDK, reminder scheduler. |
+| **Desktop App** | **Electron JS** (`desktop/`) | Native Windows desktop shell wrapping the same frontend + system tray + native OS notifications. |
 | **Encryption** | **AES-256 (`aes-256-gcm`)** via Node built-in `crypto` | Mandatory server-side encryption/decryption of every document file buffer with unique random IV & auth tag. |
 | **File / Image Storage** | **Cloudflare R2** via `@aws-sdk/client-s3` | Private S3-compatible object storage for encrypted document blobs. Zero local disk file storage. |
 | **Metadata Storage** | **JSON Data Store** (`backend/data/*.json`) | Lightweight, zero-setup structured JSON persistence with atomic file writes (documents, reminders, notifications, user profile). |
 | **File Upload Handling** | **Multer (`memoryStorage`)** | Parses `multipart/form-data` strictly in RAM (`req.file.buffer`) so raw files never touch disk. |
 | **Email Service** | **Nodemailer** (Gmail App Password / SMTP) | Sends expiry alert emails for Medium & High priority documents. |
 | **SMS Service** | **HTTPS REST (`fetch` / Twilio / Vonage / Local SMS)** | Sends mobile SMS alerts for High-priority documents (with safe Demo/Audit fallback when API key is unset). |
-| **Deployment (Web)** | **Render (Free Web Service, Singapore Region)** | Hosts single Node.js service serving both `/api/*` and `public/` static files. |
+| **Deployment (Web)** | **Render (Free Web Service, Singapore Region)** | Hosts single Node.js service serving both `/api/*` and `frontend/` static files. |
 | **Packaging (Desktop)** | **electron-builder** | Builds distributable Windows `.exe` installer/portable binary in `dist/`. |
 
 ---
@@ -36,7 +36,7 @@ flowchart TB
     end
 
     subgraph Server["Node.js + Express Backend (server.js + backend/)"]
-        STATIC["Static Asset Server\n(public/)"]
+        STATIC["Static Asset Server\n(frontend/)"]
         AUTH["Owner Session / PIN\nMiddleware"]
         ROUTES["REST API Routes\n(/api/documents, /api/reminders,\n/api/notifications, /api/user)"]
         CRYPTO["AES-256-GCM Utility\n(backend/utils/encryption.js)"]
@@ -136,7 +136,7 @@ sequenceDiagram
    - **High Only:** Send SMS to user's mobile number (if `SMS_API_KEY` exists; otherwise record structured `"SMS Ready / Demo Log"` entry showing exact phone & message payload for varsity presentation).
 
 ### 3.5 Electron Desktop Flow
-- `electron/main.js` launches a `BrowserWindow` displaying DocuAlert.
+- `desktop/main.js` launches a `BrowserWindow` displaying DocuAlert.
 - **Backend Connection Mode:**
   - **Local Embedded Mode (default):** Starts the local `server.js` Express server on an available local port (or `http://localhost:3000`) and loads it into the `BrowserWindow`.
   - **Remote Sync Mode (optional):** Points to the live Render URL via configuration.
@@ -166,7 +166,7 @@ DocuAlert/                         # Single root folder (Git repo root)
 ├── Design.md                      # Design system, colors, typography & UI tokens
 ├── Memory.md                      # Living progress tracker
 │
-├── public/                        # Frontend (HTML, CSS, Vanilla JS)
+├── frontend/                        # Frontend (HTML, CSS, Vanilla JS)
 │   ├── index.html                 # Dashboard (Home screen: KPIs, Expired, Expiring Soon, High Priority)
 │   ├── upload.html                # Guided Document Upload form
 │   ├── gallery.html               # Secure Encrypted Gallery & Viewer modal
@@ -212,7 +212,7 @@ DocuAlert/                         # Single root folder (Git repo root)
 │       ├── notifications.json     # In-app & desktop notification history + channel audit log
 │       └── user.json              # Owner profile (name, email, mobile, hashed PIN/password)
 │
-└── electron/                      # Desktop application (Electron JS)
+└── desktop/                      # Desktop application (Electron JS)
     ├── main.js                    # BrowserWindow, embedded backend launcher, System Tray, OS Notifications
     ├── preload.js                 # Safe contextBridge API for desktop capabilities
     └── assets/                    # App icon (.ico / .png) for taskbar & tray
@@ -317,7 +317,7 @@ All API endpoints are prefixed with `/api` and return consistent JSON:
 - **Build Command:** `npm install`
 - **Start Command:** `npm start` (`node server.js`)
 - **Region:** Singapore (lowest latency from Bangladesh).
-- **Static Serving:** `server.js` serves `public/` via `express.static`, eliminating CORS friction when hosted together.
+- **Static Serving:** `server.js` serves `frontend/` via `express.static`, eliminating CORS friction when hosted together.
 - **Persistent Storage Note:** Because encrypted files live in **Cloudflare R2**, files survive Render Free Tier restarts/sleep cycles. (Metadata in `backend/data/` can optionally mirror/backup to a special encrypted R2 state key `meta/state.enc` on every write so even metadata persists cleanly across Render Free Tier cold restarts!)
 
 ### 8.2 Desktop Packaging (Electron JS)

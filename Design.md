@@ -1,7 +1,7 @@
 # Design System — DocuAlert: Document Expiry Manager
 
 **Document Version:** 1.0  
-**Implementation Medium:** Pure Vanilla CSS3 (`public/css/tokens.css`, `base.css`, `components.css`) — zero external CSS frameworks.  
+**Implementation Medium:** Pure Vanilla CSS3 (`frontend/css/tokens.css`, `base.css`, `components.css`) — zero external CSS frameworks.  
 **Targets:** Responsive Web Browser + Electron Desktop App (Windows)
 
 ---
@@ -70,7 +70,7 @@ Use clean geometric sans-serif headings paired with highly readable UI body text
 - **Body / UI Controls:** `'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif`
 - **Dates, Countdowns & Security Metadata:** `'JetBrains Mono', 'Cascadia Code', Consolas, monospace`
 
-> **Loading Note:** Web pages may load `Plus Jakarta Sans`, `Inter`, and `JetBrains Mono` from Google Fonts with `display=swap` (or bundle local `.woff2` fonts inside `public/fonts/` for 100% offline Electron fidelity).
+> **Loading Note:** Web pages may load `Plus Jakarta Sans`, `Inter`, and `JetBrains Mono` from Google Fonts with `display=swap` (or bundle local `.woff2` fonts inside `frontend/fonts/` for 100% offline Electron fidelity).
 
 ### 3.2 Type Scale
 
@@ -150,7 +150,7 @@ Use clean geometric sans-serif headings paired with highly readable UI body text
 
 ---
 
-## 6. CSS Custom Properties Blueprint (`public/css/tokens.css`)
+## 6. CSS Custom Properties Blueprint (`frontend/css/tokens.css`)
 
 ```css
 :root {

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DocuAlert — Secure Encrypted Gallery</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+      <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
+        <a href="index.html" class="sidebar-brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="M9 12l2 2 4-4" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">DocuAlert</span>
+            <span class="brand-tagline">Encrypted Expiry Manager</span>
+          </div>
+        </a>
+
+        <nav class="sidebar-nav">
+          <a href="index.html" class="nav-link" data-nav="dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+            </svg>
+            <span>Dashboard</span>
+          </a>
+          <a href="upload.html" class="nav-link" data-nav="upload">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>Upload Document</span>
+          </a>
+          <a href="gallery.html" class="nav-link is-active" data-nav="gallery">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span>Secure Gallery</span>
+          </a>
+          <a href="reminders.html" class="nav-link" data-nav="reminders">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span>Reminders</span>
+          </a>
+          <a href="settings.html" class="nav-link" data-nav="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span>Settings</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="vault-status-pill">
+            <span class="vault-status-dot" id="vault-status-dot" aria-hidden="true"></span>
+            <div>
+              <strong>AES-256 + R2 Vault</strong>
+              <span id="vault-status-text">Checking security status...</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="main-wrapper">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button type="button" class="menu-toggle" id="menu-toggle-btn" aria-label="Open menu" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <div class="topbar-title-group">
+              <h1 class="topbar-title">Secure Encrypted Gallery</h1>
+              <p class="topbar-subtitle">All files stored as AES-256-GCM ciphertext in private Cloudflare R2 — decrypted on demand</p>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <div class="notif-wrapper">
+              <button type="button" class="icon-btn" id="notif-bell-btn" aria-label="Notifications" aria-expanded="false" aria-controls="notif-drawer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                <span class="notif-count-badge" id="notif-unread-badge" hidden>0</span>
+              </button>
+              <div class="notif-drawer" id="notif-drawer" hidden>
+                <div class="notif-drawer-header">
+                  <strong>Notifications</strong>
+                  <button type="button" class="btn btn-ghost btn-sm" id="notif-mark-all-btn">Mark all read</button>
+                </div>
+                <div class="notif-drawer-list" id="notif-drawer-list"></div>
+              </div>
+            </div>
+
+            <button type="button" class="icon-btn" id="theme-toggle-btn" aria-label="Switch theme">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2" /><path d="M12 20v2" />
+                <path d="M4.93 4.93l1.41 1.41" /><path d="M17.66 17.66l1.41 1.41" />
+                <path d="M2 12h2" /><path d="M20 12h2" />
+                <path d="M6.34 17.66l-1.41 1.41" /><path d="M19.07 4.93l-1.41 1.41" />
+              </svg>
+            </button>
+
+            <a href="upload.html" class="btn btn-primary">+ Upload Document</a>
+          </div>
+        </header>
+
+        <main class="page-content">
+          <!-- Multi-Facet Filter Bar -->
+          <section class="filter-bar" aria-label="Filter encrypted gallery">
+            <input
+              type="search"
+              id="gallery-search"
+              class="form-input"
+              placeholder="Search name, type, note..."
+              aria-label="Search documents"
+            />
+            <select id="filter-status" class="form-select" aria-label="Filter by status">
+              <option value="All">All Statuses</option>
+              <option value="Expired">Expired</option>
+              <option value="Expiring Soon">Expiring Soon</option>
+              <option value="Valid">Valid</option>
+            </select>
+            <select id="filter-category" class="form-select" aria-label="Filter by category">
+              <option value="All">All Categories</option>
+              <option value="Identity">Identity</option>
+              <option value="Travel">Travel</option>
+              <option value="Driving">Driving</option>
+              <option value="Education">Education</option>
+              <option value="Professional">Professional</option>
+              <option value="Personal">Personal</option>
+              <option value="Other">Other</option>
+            </select>
+            <select id="filter-priority" class="form-select" aria-label="Filter by priority">
+              <option value="All">All Priorities</option>
+              <option value="High">High Priority</option>
+              <option value="Medium">Medium Priority</option>
+              <option value="Low">Low Priority</option>
+            </select>
+            <select id="filter-sensitive" class="form-select" aria-label="Filter by sensitivity">
+              <option value="All">All Sensitivity</option>
+              <option value="true">Sensitive Only</option>
+              <option value="false">Non-sensitive Only</option>
+            </select>
+          </section>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+            <span class="panel-subtitle" id="gallery-result-count">Loading encrypted vault...</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="reset-filters-btn">Reset Filters</button>
+          </div>
+
+          <!-- Encrypted Gallery Grid -->
+          <section class="gallery-grid" id="gallery-grid" aria-live="polite"></section>
+        </main>
+      </div>
+    </div>
+
+    <!-- Decrypted Document Viewer Modal -->
+    <div class="modal-backdrop" id="viewer-modal" hidden role="dialog" aria-modal="true" aria-labelledby="viewer-title">
+      <div class="modal modal--lg">
+        <div class="modal-header">
+          <div>
+            <h2 id="viewer-title">Document Preview</h2>
+            <p class="panel-subtitle" id="viewer-subtitle">Decrypted on demand from Cloudflare R2 via AES-256-GCM</p>
+          </div>
+          <button type="button" class="icon-btn" data-close-modal aria-label="Close viewer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="viewer-stage" id="viewer-stage">
+            <p class="panel-subtitle">Decrypting file from Cloudflare R2...</p>
+          </div>
+          <div class="viewer-meta-grid" id="viewer-meta-grid"></div>
+        </div>
+
+        <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
+          <div class="badge-row">
+            <button type="button" class="btn btn-danger btn-sm" id="viewer-delete-btn">Delete</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="viewer-edit-btn">Edit Metadata</button>
+            <button type="button" class="btn btn-primary btn-sm" id="viewer-renew-btn">Renew</button>
+          </div>
+          <div class="badge-row">
+            <a id="viewer-download-link" class="btn btn-secondary btn-sm" download hidden>Download Decrypted</a>
+            <button type="button" class="btn btn-secondary btn-sm" data-close-modal>Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vault PIN Unlock Modal -->
+    <div class="modal-backdrop" id="pin-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+      <div class="modal">
+        <div class="modal-header">
+          <div>
+            <h2 id="pin-modal-title">Vault Locked — Enter Owner PIN</h2>
+            <p class="panel-subtitle">Verify your Owner PIN to decrypt and view stored documents</p>
+          </div>
+          <button type="button" class="icon-btn" data-close-modal aria-label="Close PIN modal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <form id="pin-unlock-form">
+          <div class="modal-body">
+            <div class="form-field">
+              <label class="form-label" for="vault-pin-input">Owner Vault PIN *</label>
+              <input type="password" id="vault-pin-input" class="form-input" minlength="4" maxlength="32" required autocomplete="current-password" placeholder="Enter your Vault PIN" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary" id="pin-unlock-btn">Unlock &amp; Decrypt</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Edit Document Modal -->
+    <div class="modal-backdrop" id="edit-modal" hidden role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+      <div class="modal">
+        <div class="modal-header">
+          <div>
+            <h2 id="edit-modal-title">Edit Document</h2>
+            <p class="panel-subtitle">Update metadata or replace encrypted scan in Cloudflare R2</p>
+          </div>
+          <button type="button" class="icon-btn" data-close-modal aria-label="Close edit modal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <form id="edit-doc-form">
+          <div class="modal-body">
+            <input type="hidden" id="edit-doc-id" />
+            <div class="form-grid">
+              <div class="form-field form-field--full">
+                <label class="form-label" for="edit-name">Document Name *</label>
+                <input type="text" id="edit-name" class="form-input" maxlength="120" required />
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="edit-type">Document Type</label>
+                <select id="edit-type" class="form-select">
+                  <option value="Passport">Passport</option>
+                  <option value="NID">NID</option>
+                  <option value="Driving License">Driving License</option>
+                  <option value="Birth Certificate">Birth Certificate</option>
+                  <option value="Certificate">Certificate</option>
+                  <option value="Trade License">Trade License</option>
+                  <option value="Vehicle Document">Vehicle Document</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="edit-category">Category</label>
+                <select id="edit-category" class="form-select">
+                  <option value="Identity">Identity</option>
+                  <option value="Travel">Travel</option>
+                  <option value="Driving">Driving</option>
+                  <option value="Education">Education</option>
+                  <option value="Professional">Professional</option>
+                  <option value="Personal">Personal</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="edit-priority">Priority</label>
+                <select id="edit-priority" class="form-select">
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="edit-sensitive">Sensitivity</label>
+                <select id="edit-sensitive" class="form-select">
+                  <option value="true">Sensitive</option>
+                  <option value="false">Non-sensitive</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="edit-issue-date">Issue Date</label>
+                <input type="date" id="edit-issue-date" class="form-input" />
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="edit-expiry-date">Expiry Date</label>
+                <input type="date" id="edit-expiry-date" class="form-input" />
+              </div>
+              <div class="form-field form-field--full">
+                <label class="toggle-row">
+                  <span>Enable Expiry Reminders</span>
+                  <input type="checkbox" id="edit-reminder-needed" />
+                </label>
+              </div>
+              <div class="form-field form-field--full">
+                <label class="form-label" for="edit-file">Replace Encrypted File (Optional)</label>
+                <input type="file" id="edit-file" class="form-input" accept="image/jpeg,image/png,image/webp,application/pdf" />
+              </div>
+              <div class="form-field form-field--full">
+                <label class="form-label" for="edit-note">Connection / Relation Note</label>
+                <textarea id="edit-note" class="form-textarea" maxlength="500"></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary" id="edit-save-btn">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Renew Modal -->
+    <div class="modal-backdrop" id="gallery-renew-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gallery-renew-title">
+      <div class="modal">
+        <div class="modal-header">
+          <div>
+            <h2 id="gallery-renew-title">Renew Document</h2>
+            <p class="panel-subtitle">Set the renewed expiry date to reset alerts and restore Valid status</p>
+          </div>
+          <button type="button" class="icon-btn" data-close-modal aria-label="Close renew modal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <form id="gallery-renew-form">
+          <div class="modal-body">
+            <input type="hidden" id="gallery-renew-id" />
+            <div class="form-grid">
+              <div class="form-field">
+                <label class="form-label" for="gallery-renew-issue">New Issue Date</label>
+                <input type="date" id="gallery-renew-issue" class="form-input" />
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="gallery-renew-expiry">New Expiry Date *</label>
+                <input type="date" id="gallery-renew-expiry" class="form-input" required />
+              </div>
+              <div class="form-field form-field--full">
+                <label class="form-label" for="gallery-renew-file">Updated Scan (Optional)</label>
+                <input type="file" id="gallery-renew-file" class="form-input" accept="image/jpeg,image/png,image/webp,application/pdf" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary" id="gallery-renew-submit">Save Renewal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal-backdrop" id="delete-modal" hidden role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 id="delete-modal-title">Delete Encrypted Document?</h2>
+          <button type="button" class="icon-btn" data-close-modal aria-label="Close delete modal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p id="delete-modal-msg">
+            This will permanently delete the encrypted file from Cloudflare R2 along with its metadata and scheduled reminders. This action cannot be undone.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="button" class="btn btn-danger" id="confirm-delete-btn">Delete Permanently</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/gallery.js"></script>
+  </body>
+</html>

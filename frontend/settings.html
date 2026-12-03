@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DocuAlert — Settings &amp; Security</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+      <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
+        <a href="index.html" class="sidebar-brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="M9 12l2 2 4-4" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">DocuAlert</span>
+            <span class="brand-tagline">Encrypted Expiry Manager</span>
+          </div>
+        </a>
+
+        <nav class="sidebar-nav">
+          <a href="index.html" class="nav-link" data-nav="dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+            </svg>
+            <span>Dashboard</span>
+          </a>
+          <a href="upload.html" class="nav-link" data-nav="upload">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>Upload Document</span>
+          </a>
+          <a href="gallery.html" class="nav-link" data-nav="gallery">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span>Secure Gallery</span>
+          </a>
+          <a href="reminders.html" class="nav-link" data-nav="reminders">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span>Reminders</span>
+          </a>
+          <a href="settings.html" class="nav-link is-active" data-nav="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span>Settings</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="vault-status-pill">
+            <span class="vault-status-dot" id="vault-status-dot" aria-hidden="true"></span>
+            <div>
+              <strong>AES-256 + R2 Vault</strong>
+              <span id="vault-status-text">Checking security status...</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="main-wrapper">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button type="button" class="menu-toggle" id="menu-toggle-btn" aria-label="Open menu" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <div class="topbar-title-group">
+              <h1 class="topbar-title">Settings &amp; Notification Profile</h1>
+              <p class="topbar-subtitle">Configure Email, High-Priority Mobile SMS, and Owner Vault PIN Lock</p>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <div class="notif-wrapper">
+              <button type="button" class="icon-btn" id="notif-bell-btn" aria-label="Notifications" aria-expanded="false" aria-controls="notif-drawer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                <span class="notif-count-badge" id="notif-unread-badge" hidden>0</span>
+              </button>
+              <div class="notif-drawer" id="notif-drawer" hidden>
+                <div class="notif-drawer-header">
+                  <strong>Notifications</strong>
+                  <button type="button" class="btn btn-ghost btn-sm" id="notif-mark-all-btn">Mark all read</button>
+                </div>
+                <div class="notif-drawer-list" id="notif-drawer-list"></div>
+              </div>
+            </div>
+
+            <button type="button" class="icon-btn" id="theme-toggle-btn" aria-label="Switch theme">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2" /><path d="M12 20v2" />
+                <path d="M4.93 4.93l1.41 1.41" /><path d="M17.66 17.66l1.41 1.41" />
+                <path d="M2 12h2" /><path d="M20 12h2" />
+                <path d="M6.34 17.66l-1.41 1.41" /><path d="M19.07 4.93l-1.41 1.41" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <main class="page-content">
+          <div class="dashboard-split">
+            <!-- Left: Owner Profile, Contacts & Vault PIN Form -->
+            <form id="settings-form" style="display: flex; flex-direction: column; gap: var(--space-6);">
+              <section class="panel">
+                <div class="panel-header">
+                  <div class="panel-title-group">
+                    <h2>Owner Profile &amp; Alert Contacts</h2>
+                    <span class="panel-subtitle">Email and mobile number are used strictly for expiry reminders</span>
+                  </div>
+                </div>
+                <div class="panel-body">
+                  <div class="form-grid">
+                    <div class="form-field form-field--full">
+                      <label class="form-label" for="user-name">Full Name *</label>
+                      <input type="text" id="user-name" class="form-input" maxlength="100" required placeholder="e.g., Shanto Paul" />
+                    </div>
+                    <div class="form-field">
+                      <label class="form-label" for="user-email">Email Address</label>
+                      <input type="email" id="user-email" class="form-input" placeholder="you@example.com" />
+                      <span class="form-hint">Used for Medium &amp; High priority email alerts</span>
+                    </div>
+                    <div class="form-field">
+                      <label class="form-label" for="user-mobile">Mobile Number (High-Priority SMS)</label>
+                      <input type="tel" id="user-mobile" class="form-input mono" placeholder="+88017XXXXXXXX" />
+                      <span class="form-hint">Receives SMS alerts for High-priority documents</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <div class="panel-title-group">
+                    <h2>Notification Channels</h2>
+                    <span class="panel-subtitle">Control which channels DocuAlert uses when deadlines approach</span>
+                  </div>
+                </div>
+                <div class="panel-body" style="display: flex; flex-direction: column; gap: var(--space-3);">
+                  <label class="toggle-row">
+                    <div>
+                      <strong>In-App Notifications</strong>
+                      <div class="form-hint">Shows alerts inside the dashboard bell &amp; expiry radar</div>
+                    </div>
+                    <input type="checkbox" id="pref-inapp" checked />
+                  </label>
+                  <label class="toggle-row">
+                    <div>
+                      <strong>Desktop Native Notifications (Electron)</strong>
+                      <div class="form-hint">OS-level notifications even when the desktop window is minimized</div>
+                    </div>
+                    <input type="checkbox" id="pref-desktop" checked />
+                  </label>
+                  <label class="toggle-row">
+                    <div>
+                      <strong>Email Reminders (Medium &amp; High)</strong>
+                      <div class="form-hint">Sent via Gmail App Password / SMTP when configured</div>
+                    </div>
+                    <input type="checkbox" id="pref-email" checked />
+                  </label>
+                  <label class="toggle-row">
+                    <div>
+                      <strong>Mobile SMS Reminders (High Priority)</strong>
+                      <div class="form-hint">Sends urgent SMS alongside Email for Passport, NID, and License</div>
+                    </div>
+                    <input type="checkbox" id="pref-sms" checked />
+                  </label>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <div class="panel-title-group">
+                    <h2>Vault PIN Lock (Optional Extra Protection)</h2>
+                    <span class="panel-subtitle">Require your Owner PIN before decrypting files from Cloudflare R2</span>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="lock-vault-session-btn">
+                    Lock Session Now
+                  </button>
+                </div>
+                <div class="panel-body" style="display: flex; flex-direction: column; gap: var(--space-4);">
+                  <label class="toggle-row">
+                    <div>
+                      <strong>Enable Owner Vault Lock</strong>
+                      <div class="form-hint" id="pin-status-hint">No PIN configured yet.</div>
+                    </div>
+                    <input type="checkbox" id="vault-lock-enabled" />
+                  </label>
+
+                  <div class="form-field">
+                    <label class="form-label" for="vault-new-pin">Set / Change Vault PIN (4–32 characters)</label>
+                    <input
+                      type="password"
+                      id="vault-new-pin"
+                      class="form-input"
+                      minlength="4"
+                      maxlength="32"
+                      autocomplete="new-password"
+                      placeholder="Leave blank to keep existing PIN"
+                    />
+                    <span class="form-hint">Hashed securely using scrypt with a unique random salt.</span>
+                  </div>
+
+                  <div style="display: flex; justify-content: flex-end;">
+                    <button type="submit" class="btn btn-primary" id="settings-save-btn">
+                      Save Settings
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </form>
+
+            <!-- Right: Live System Security Status & Test Alert Trigger -->
+            <div style="display: flex; flex-direction: column; gap: var(--space-6);">
+              <section class="panel">
+                <div class="panel-header">
+                  <div class="panel-title-group">
+                    <h2>System &amp; Vault Health</h2>
+                    <span class="panel-subtitle">Live status from /api/health (zero secrets exposed)</span>
+                  </div>
+                </div>
+                <div class="panel-body">
+                  <div class="status-grid" id="system-status-grid">
+                    <div class="status-tile">
+                      <div class="status-tile-head">
+                        <strong>AES-256-GCM Key</strong>
+                        <span class="badge badge-neutral" id="status-aes-badge">Checking</span>
+                      </div>
+                      <span class="form-hint">Mandatory in-memory encryption before upload</span>
+                    </div>
+                    <div class="status-tile">
+                      <div class="status-tile-head">
+                        <strong>Cloudflare R2</strong>
+                        <span class="badge badge-neutral" id="status-r2-badge">Checking</span>
+                      </div>
+                      <span class="form-hint">Private S3-compatible object vault</span>
+                    </div>
+                    <div class="status-tile">
+                      <div class="status-tile-head">
+                        <strong>Email (Nodemailer)</strong>
+                        <span class="badge badge-neutral" id="status-email-badge">Checking</span>
+                      </div>
+                      <span class="form-hint">Gmail App Password / SMTP delivery</span>
+                    </div>
+                    <div class="status-tile">
+                      <div class="status-tile-head">
+                        <strong>High-Priority SMS</strong>
+                        <span class="badge badge-neutral" id="status-sms-badge">Checking</span>
+                      </div>
+                      <span class="form-hint" id="status-sms-provider-text">Checking provider mode...</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <div class="panel-title-group">
+                    <h2>Test Multi-Channel Alert</h2>
+                    <span class="panel-subtitle">Trigger a High-priority test across In-App, Desktop, Email &amp; SMS</span>
+                  </div>
+                </div>
+                <div class="panel-body" style="display: flex; flex-direction: column; gap: var(--space-4);">
+                  <p class="form-hint">
+                    Save your Email and Mobile Number first, then send a test alert to inspect live channel responses and SMS payload formatting.
+                  </p>
+                  <button type="button" class="btn btn-primary" id="send-test-alert-btn">
+                    Send Test High-Priority Alert
+                  </button>
+                  <div id="test-alert-result" hidden></div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/settings.js"></script>
+  </body>
+</html>
