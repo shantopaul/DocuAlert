@@ -103,7 +103,7 @@ DocuAlert uses a single unified JavaScript stack across both Web and Desktop pla
 | **Upload Handling** | Multer (`memoryStorage`) | Parses multipart uploads strictly in RAM with 10 MB limit + magic-byte validation |
 | **Email Alerts** | Nodemailer | Styled HTML + plain-text reminders via Gmail App Password / SMTP |
 | **SMS Alerts** | Twilio REST API / Demo Audit Mode | High-priority mobile SMS alerts with safe demo logging when carrier keys are unset |
-| **Metadata Store** | Atomic JSON Storage (`backend/data/`) | Zero-setup serialized atomic file persistence (`documents`, `reminders`, `notifications`, `user`) |
+| **Database** | **Cloudflare D1 (Serverless SQLite)** | Persistent relational SQLite tables (`users`, `documents`, `reminders`, `notifications`, `app_settings`) via official D1 REST API, with automatic local JSON fallback |
 
 ---
 
@@ -287,6 +287,8 @@ Copy `.env.example` to `.env` (never commit `.env` to Git):
 | `R2_ACCESS_KEY_ID` | **Yes** | Cloudflare R2 API Token Access Key ID |
 | `R2_SECRET_ACCESS_KEY` | **Yes** | Cloudflare R2 API Token Secret Access Key |
 | `R2_BUCKET_NAME` | **Yes** | Private Cloudflare R2 bucket name (e.g., `docualert-vault`) |
+| `D1_DATABASE_ID` | Recommended | Cloudflare D1 SQLite database UUID (`docualert-db`) for persistent cloud SQLite |
+| `CLOUDFLARE_API_TOKEN` | Recommended | Cloudflare API Token with `Account → D1 → Edit` permission |
 | `EMAIL_USER` | Optional | Gmail address for Email expiry reminders |
 | `EMAIL_PASS` | Optional | 16-character Gmail **App Password** (requires 2-Step Verification) |
 | `SMS_PROVIDER` | Optional | `demo` (default safe audit log) or `twilio` |

@@ -130,13 +130,17 @@ function computeNextMilestone(daysRemaining, scheduleDays = [], sentMilestones =
 /**
  * Lists all reminders enriched with live document status and days remaining.
  */
-async function listReminders(referenceDate) {
+async function listReminders(referenceDate, userId) {
   const [reminders, documents] = await Promise.all([
     readStore('reminders'),
     readStore('documents'),
   ]);
 
-  const docMap = new Map(documents.map((d) => [d.id, d]));
+  const docMap = new Map(
+    documents
+      .filter((d) => !userId || d.userId === userId)
+      .map((d) => [d.id, d])
+  );
 
   const enriched = reminders
     .filter((r) => docMap.has(r.documentId))
@@ -174,7 +178,7 @@ async function listReminders(referenceDate) {
 /**
  * Creates (or updates if one already exists) a smart reminder for an existing document.
  */
-async function createReminder(payload = {}) {
+async function createReminder(payload = {}, userId) {
   const documentId = String(payload.documentId || '').trim();
   if (!documentId) {
     throw new AppError(
@@ -185,7 +189,9 @@ async function createReminder(payload = {}) {
   }
 
   const documents = await readStore('documents');
-  const doc = documents.find((d) => d.id === documentId);
+  const doc = documents.find(
+    (d) => d.id === documentId && (!userId || d.userId === userId)
+  );
   if (!doc) {
     throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Document not found.');
   }
@@ -236,6 +242,7 @@ async function createReminder(payload = {}) {
 
     savedReminder = {
       id: crypto.randomUUID(),
+      userId: doc.userId || userId || null,
       documentId: doc.id,
       documentName: doc.name,
       documentType: doc.documentType,
@@ -274,9 +281,11 @@ async function createReminder(payload = {}) {
 /**
  * Updates an existing reminder's priority, enabled state, or resets sent milestones.
  */
-async function updateReminder(id, payload = {}) {
+async function updateReminder(id, payload = {}, userId) {
   const reminders = await readStore('reminders');
-  const existing = reminders.find((r) => r.id === id);
+  const existing = reminders.find(
+    (r) => r.id === id && (!userId || r.userId === userId)
+  );
 
   if (!existing) {
     throw new AppError(404, 'REMINDER_NOT_FOUND', 'Reminder not found.');
@@ -337,9 +346,11 @@ async function updateReminder(id, payload = {}) {
 /**
  * Removes a reminder and turns off reminderNeeded on its parent document.
  */
-async function deleteReminder(id) {
+async function deleteReminder(id, userId) {
   const reminders = await readStore('reminders');
-  const existing = reminders.find((r) => r.id === id);
+  const existing = reminders.find(
+    (r) => r.id === id && (!userId || r.userId === userId)
+  );
 
   if (!existing) {
     throw new AppError(404, 'REMINDER_NOT_FOUND', 'Reminder not found.');
@@ -364,13 +375,19 @@ async function deleteReminder(id) {
  * @param {{ referenceDate?: Date|string, transporter?: Object, smsSender?: Function }} [options]
  */
 async function checkExpiringDocuments(options = {}) {
-  const [reminders, documents, user] = await Promise.all([
+  const [reminders, documents, users, legacyUser] = await Promise.all([
     readStore('reminders'),
     readStore('documents'),
+    readStore('users'),
     readStore('user'),
   ]);
 
-  const docMap = new Map(documents.map((d) => [d.id, d]));
+  const userMap = new Map(users.map((u) => [u.id, u]));
+  const docMap = new Map(
+    documents
+      .filter((d) => !options.userId || d.userId === options.userId)
+      .map((d) => [d.id, d])
+  );
   const activeReminders = reminders.filter(
     (r) => r.enabled !== false && docMap.has(r.documentId)
   );
@@ -383,6 +400,7 @@ async function checkExpiringDocuments(options = {}) {
     const doc = docMap.get(reminder.documentId);
     if (!doc || !doc.expiryDate) continue;
 
+    const owner = (doc.userId && userMap.get(doc.userId)) || legacyUser;
     const priority = reminder.priority || doc.priority || 'Medium';
     const rule = PRIORITY_RULES[priority] || PRIORITY_RULES.Medium;
     const scheduleDays =
@@ -408,6 +426,7 @@ async function checkExpiringDocuments(options = {}) {
 
     const notification = await notificationService.dispatchExpiryNotification(
       {
+        userId: doc.userId || null,
         documentId: doc.id,
         reminderId: reminder.id,
         documentName: doc.name,
@@ -420,7 +439,7 @@ async function checkExpiringDocuments(options = {}) {
         milestone: dueMilestone,
       },
       {
-        user,
+        user: owner,
         transporter: options.transporter,
         smsSender: options.smsSender,
       }

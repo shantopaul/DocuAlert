@@ -3,10 +3,12 @@
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
+const d1 = require('./d1');
 
 const DEFAULT_DATA_DIR = path.join(__dirname, '..', 'data');
 
 const STORE_DEFAULTS = {
+  users: () => [],
   documents: () => [],
   reminders: () => [],
   notifications: () => [],
@@ -89,9 +91,14 @@ async function ensureStoreFile(storeName) {
 }
 
 /**
- * Ensures backend/data/ directory and all default JSON store files exist.
+ * Ensures Cloudflare D1 SQLite tables (when configured) or local backend/data/ JSON files exist.
  */
 async function ensureDataStore() {
+  if (d1.isD1Configured()) {
+    await d1.ensureD1Schema();
+    return;
+  }
+
   await fs.mkdir(getDataDir(), { recursive: true });
   const storeNames = Object.keys(STORE_DEFAULTS);
   for (const name of storeNames) {
@@ -100,10 +107,18 @@ async function ensureDataStore() {
 }
 
 /**
- * Reads and parses a named JSON store.
- * @param {'documents'|'reminders'|'notifications'|'user'} storeName
+ * Reads and parses a named store from Cloudflare D1 SQLite (if configured) or local JSON.
+ * @param {'users'|'documents'|'reminders'|'notifications'|'user'} storeName
  */
 async function readStore(storeName) {
+  if (!Object.prototype.hasOwnProperty.call(STORE_DEFAULTS, storeName)) {
+    throw new Error(`Unknown metadata store: "${storeName}"`);
+  }
+
+  if (d1.isD1Configured()) {
+    return d1.readD1Store(storeName, STORE_DEFAULTS[storeName]);
+  }
+
   const filePath = await ensureStoreFile(storeName);
   const raw = await fs.readFile(filePath, 'utf8');
   if (!raw.trim()) {
@@ -115,25 +130,44 @@ async function readStore(storeName) {
 }
 
 /**
- * Atomically overwrites a named JSON store.
- * @param {'documents'|'reminders'|'notifications'|'user'} storeName
+ * Atomically overwrites a named store in Cloudflare D1 SQLite (if configured) or local JSON.
+ * @param {'users'|'documents'|'reminders'|'notifications'|'user'} storeName
  * @param {*} data
  */
 async function writeStore(storeName, data) {
-  const filePath = resolveStorePath(storeName);
+  if (!Object.prototype.hasOwnProperty.call(STORE_DEFAULTS, storeName)) {
+    throw new Error(`Unknown metadata store: "${storeName}"`);
+  }
+
   return enqueue(storeName, async () => {
+    if (d1.isD1Configured()) {
+      return d1.writeD1Store(storeName, data);
+    }
+
+    const filePath = resolveStorePath(storeName);
     await atomicWriteJson(filePath, data);
     return data;
   });
 }
 
 /**
- * Serialized atomic read-modify-write helper.
- * @param {'documents'|'reminders'|'notifications'|'user'} storeName
+ * Serialized atomic read-modify-write helper across Cloudflare D1 SQLite or local JSON.
+ * @param {'users'|'documents'|'reminders'|'notifications'|'user'} storeName
  * @param {(current: any) => any | Promise<any>} updaterFn
  */
 async function updateStore(storeName, updaterFn) {
+  if (!Object.prototype.hasOwnProperty.call(STORE_DEFAULTS, storeName)) {
+    throw new Error(`Unknown metadata store: "${storeName}"`);
+  }
+
   return enqueue(storeName, async () => {
+    if (d1.isD1Configured()) {
+      const current = await d1.readD1Store(storeName, STORE_DEFAULTS[storeName]);
+      const updated = await updaterFn(current);
+      await d1.writeD1Store(storeName, updated);
+      return updated;
+    }
+
     const filePath = await ensureStoreFile(storeName);
     const raw = await fs.readFile(filePath, 'utf8');
     const current = raw.trim() ? JSON.parse(raw) : STORE_DEFAULTS[storeName]();

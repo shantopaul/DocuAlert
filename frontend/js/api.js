@@ -1,10 +1,12 @@
 /**
  * Centralized DocuAlert REST API Client
- * Handles JSON, FormData, encrypted binary Blob streams, and Vault PIN tokens.
+ * Handles JSON, FormData, encrypted binary Blob streams,
+ * Login Bearer sessions (Authorization), and Vault PIN tokens (X-Vault-Token).
  */
 (function initDocuAlertApi(global) {
   'use strict';
 
+  const AUTH_TOKEN_KEY = 'docualert_auth_token';
   const VAULT_TOKEN_KEY = 'docualert_vault_token';
 
   class ApiError extends Error {
@@ -31,6 +33,39 @@
     return qs ? `${url}?${qs}` : url;
   }
 
+  function getAuthToken() {
+    try {
+      return (
+        global.localStorage.getItem(AUTH_TOKEN_KEY) ||
+        global.sessionStorage.getItem(AUTH_TOKEN_KEY) ||
+        ''
+      );
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function setAuthToken(token, rememberMe = true) {
+    try {
+      global.localStorage.removeItem(AUTH_TOKEN_KEY);
+      global.sessionStorage.removeItem(AUTH_TOKEN_KEY);
+      if (token) {
+        if (rememberMe) {
+          global.localStorage.setItem(AUTH_TOKEN_KEY, token);
+        } else {
+          global.sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+        }
+      }
+    } catch (_) {
+      // Ignore storage restrictions
+    }
+  }
+
+  function clearAuthToken() {
+    setAuthToken('');
+    clearVaultToken();
+  }
+
   function getVaultToken() {
     try {
       return global.sessionStorage.getItem(VAULT_TOKEN_KEY) || '';
@@ -55,17 +90,40 @@
     setVaultToken('');
   }
 
+  function redirectToLoginIfNeeded(errCode) {
+    if (errCode !== 'AUTH_REQUIRED') return;
+    clearAuthToken();
+    const currentFile =
+      (global.location.pathname.split('/').pop() || 'index.html') +
+      (global.location.search || '');
+    if (!currentFile.startsWith('login.html')) {
+      global.location.replace(
+        `login.html?next=${encodeURIComponent(currentFile)}`
+      );
+    }
+  }
+
   function buildAuthHeaders(extraHeaders = {}) {
     const headers = { ...extraHeaders };
-    const token = getVaultToken();
-    if (token && !headers.Authorization) {
-      headers.Authorization = `Bearer ${token}`;
+    const authToken = getAuthToken();
+    if (authToken && !headers.Authorization) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+    const vaultToken = getVaultToken();
+    if (vaultToken && !headers['X-Vault-Token']) {
+      headers['X-Vault-Token'] = vaultToken;
     }
     return headers;
   }
 
   async function requestJson(path, options = {}) {
-    const { method = 'GET', body, query, headers = {} } = options;
+    const {
+      method = 'GET',
+      body,
+      query,
+      headers = {},
+      skipAuthRedirect = false,
+    } = options;
     const finalHeaders = buildAuthHeaders(headers);
 
     const fetchOptions = {
@@ -103,6 +161,9 @@
       const errMsg =
         payload?.error?.message ||
         `Server responded with status ${response.status}.`;
+      if (response.status === 401 && !skipAuthRedirect) {
+        redirectToLoginIfNeeded(errCode);
+      }
       throw new ApiError(response.status, errCode, errMsg);
     }
 
@@ -132,9 +193,13 @@
       } catch (_) {
         payload = null;
       }
+      const errCode = payload?.error?.code || `HTTP_${response.status}`;
+      if (response.status === 401) {
+        redirectToLoginIfNeeded(errCode);
+      }
       throw new ApiError(
         response.status,
-        payload?.error?.code || `HTTP_${response.status}`,
+        errCode,
         payload?.error?.message || 'Failed to decrypt document file.'
       );
     }
@@ -148,14 +213,59 @@
 
   global.DocuAlertAPI = {
     ApiError,
+    getAuthToken,
+    setAuthToken,
+    clearAuthToken,
     getVaultToken,
     setVaultToken,
     clearVaultToken,
 
     // Health
-    getHealth: () => requestJson('/api/health'),
+    getHealth: () => requestJson('/api/health', { skipAuthRedirect: true }),
 
-    // User & Vault PIN
+    // Account Authentication (Login / Sign Up / Session)
+    getAuthStatus: () =>
+      requestJson('/api/auth/status', { skipAuthRedirect: true }),
+    signup: async (payload) => {
+      const data = await requestJson('/api/auth/signup', {
+        method: 'POST',
+        body: payload,
+        skipAuthRedirect: true,
+      });
+      if (data && data.token) {
+        setAuthToken(data.token, true);
+      }
+      return data;
+    },
+    login: async (payload) => {
+      const data = await requestJson('/api/auth/login', {
+        method: 'POST',
+        body: payload,
+        skipAuthRedirect: true,
+      });
+      if (data && data.token) {
+        setAuthToken(data.token, payload.rememberMe !== false);
+      }
+      return data;
+    },
+    getCurrentUser: () =>
+      requestJson('/api/auth/me', { skipAuthRedirect: true }),
+    logout: async () => {
+      try {
+        if (getAuthToken()) {
+          await requestJson('/api/auth/logout', {
+            method: 'POST',
+            skipAuthRedirect: true,
+          });
+        }
+      } catch (_) {
+        // Always clear client session even if server already expired token
+      } finally {
+        clearAuthToken();
+      }
+    },
+
+    // User Profile & Vault PIN
     getUser: () => requestJson('/api/user'),
     updateUser: (data) => requestJson('/api/user', { method: 'PUT', body: data }),
     unlockVault: async (pin) => {
@@ -163,8 +273,9 @@
         method: 'POST',
         body: { pin },
       });
-      if (data && data.token) {
-        setVaultToken(data.token);
+      const vToken = data && (data.vaultToken || data.token);
+      if (vToken) {
+        setVaultToken(vToken);
       }
       return data;
     },

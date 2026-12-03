@@ -307,6 +307,7 @@ async function dispatchExpiryNotification(payload, options = {}) {
 
   const record = {
     id: crypto.randomUUID(),
+    userId: payload.userId || (user && user.id) || null,
     documentId: payload.documentId || null,
     reminderId: payload.reminderId || null,
     documentName: payload.documentName,
@@ -350,7 +351,10 @@ async function dispatchExpiryNotification(payload, options = {}) {
  * Lists stored notifications with unread count and High-priority SMS audit count.
  */
 async function listNotifications(filters = {}) {
-  const all = await readStore('notifications');
+  const rawAll = await readStore('notifications');
+  const all = filters.userId
+    ? rawAll.filter((n) => n.userId === filters.userId)
+    : rawAll;
   const unreadCount = all.filter((n) => !n.read).length;
   const smsAuditCount = all.filter(
     (n) =>
@@ -379,12 +383,12 @@ async function listNotifications(filters = {}) {
 /**
  * Marks a single notification as read.
  */
-async function markNotificationRead(id) {
+async function markNotificationRead(id, userId) {
   let updatedItem = null;
 
   await updateStore('notifications', (list) =>
     list.map((item) => {
-      if (item.id === id) {
+      if (item.id === id && (!userId || item.userId === userId)) {
         updatedItem = { ...item, read: true };
         return updatedItem;
       }
@@ -402,12 +406,12 @@ async function markNotificationRead(id) {
 /**
  * Marks all notifications as read.
  */
-async function markAllNotificationsRead() {
+async function markAllNotificationsRead(userId) {
   let updatedCount = 0;
 
   await updateStore('notifications', (list) =>
     list.map((item) => {
-      if (!item.read) {
+      if (!item.read && (!userId || item.userId === userId)) {
         updatedCount += 1;
         return { ...item, read: true };
       }
@@ -462,13 +466,14 @@ async function consumeDesktopPendingNotifications() {
  * so the user can verify their contact & channel configuration.
  */
 async function sendTestNotification(options = {}) {
-  const user = await readStore('user');
+  const user = options.user || (await readStore('user'));
   const testDate = new Date();
   testDate.setDate(testDate.getDate() + 7);
   const expiryDate = testDate.toISOString().slice(0, 10);
 
   return dispatchExpiryNotification(
     {
+      userId: user.id || null,
       documentId: null,
       reminderId: null,
       documentName: 'Test Passport Alert',

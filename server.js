@@ -12,6 +12,8 @@ const {
   assertEncryptionConfig,
 } = require('./backend/utils/encryption');
 const { isR2Configured } = require('./backend/utils/r2');
+const { isD1Configured } = require('./backend/utils/d1');
+const authRouter = require('./backend/routes/auth');
 const userRouter = require('./backend/routes/user');
 const documentsRouter = require('./backend/routes/documents');
 const remindersRouter = require('./backend/routes/reminders');
@@ -45,7 +47,12 @@ if (process.env.CORS_ORIGIN) {
     cors({
       origin: allowedOrigins,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Vault-Pin'],
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Vault-Pin',
+        'X-Vault-Token',
+      ],
     })
   );
 }
@@ -65,9 +72,13 @@ function getServiceHealthFlags() {
   const smsProvider = (process.env.SMS_PROVIDER || 'demo').trim().toLowerCase();
   const smsConfigured = Boolean(process.env.SMS_API_KEY);
 
+  const d1Configured = isD1Configured();
+
   return {
     encryptionKeyConfigured: isEncryptionConfigured(),
     r2Configured: isR2Configured(),
+    d1Configured,
+    databaseProvider: d1Configured ? 'cloudflare-d1-sqlite' : 'local-json',
     emailConfigured,
     smsConfigured,
     smsProvider,
@@ -95,6 +106,7 @@ app.get(
 );
 
 // API routes
+app.use('/api/auth', authRouter);
 app.use('/api/user', userRouter);
 app.use('/api/documents', documentsRouter);
 app.use('/api/reminders', remindersRouter);

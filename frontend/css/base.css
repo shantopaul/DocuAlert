@@ -9,17 +9,26 @@
 }
 
 html {
-  font-size: 16px;
+  font-size: 15px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+@media (max-width: 1440px) {
+  html {
+    font-size: 14px;
+  }
 }
 
 body {
   margin: 0;
   min-height: 100vh;
+  max-width: 100vw;
+  overflow-x: clip;
   font-family: var(--font-body);
   font-size: 0.9375rem;
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--text-primary);
   background: var(--bg-app);
   transition: background-color var(--transition-fast), color var(--transition-fast);
@@ -122,17 +131,20 @@ button {
   border-right: 1px solid var(--border-default);
   display: flex;
   flex-direction: column;
-  padding: var(--space-5) var(--space-4);
+  padding: var(--space-4) var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   transition: transform var(--transition-base), background-color var(--transition-fast);
 }
 
 .sidebar-brand {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-2) var(--space-5);
+  gap: 10px;
+  padding: var(--space-1) var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--border-default);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
+  flex-shrink: 0;
 }
 
 .brand-mark {
@@ -214,6 +226,88 @@ button {
   margin-top: var(--space-4);
   padding-top: var(--space-4);
   border-top: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sidebar-account-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 9px 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-app);
+  border: 1px solid var(--border-default);
+}
+
+.sidebar-account-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sidebar-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, var(--color-primary), var(--color-vault));
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.sidebar-account-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-account-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-account-email {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-logout-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.sidebar-logout-btn:hover {
+  color: var(--status-expired);
+  background: var(--status-expired-bg);
+}
+
+.sidebar-logout-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 .vault-status-pill {
@@ -265,6 +359,8 @@ button {
 .main-wrapper {
   flex: 1;
   margin-left: var(--sidebar-width);
+  width: calc(100% - var(--sidebar-width));
+  max-width: calc(100% - var(--sidebar-width));
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -274,14 +370,14 @@ button {
   position: sticky;
   top: 0;
   z-index: 30;
-  height: var(--topbar-height);
+  min-height: var(--topbar-height);
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-default);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-  padding: 0 var(--space-6);
+  gap: var(--space-3);
+  padding: 8px var(--space-5);
 }
 
 .topbar-left {
@@ -289,12 +385,14 @@ button {
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .menu-toggle {
   display: none;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
   background: var(--bg-surface);
@@ -308,7 +406,7 @@ button {
 }
 
 .topbar-title {
-  font-size: 1.125rem;
+  font-size: 1.08rem;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -316,40 +414,44 @@ button {
 }
 
 .topbar-subtitle {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .search-box {
   position: relative;
-  width: 240px;
+  width: clamp(148px, 16vw, 220px);
 }
 
 .search-box svg {
   position: absolute;
-  left: 11px;
+  left: 10px;
   top: 50%;
   transform: translateY(-50%);
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   color: var(--text-muted);
   pointer-events: none;
 }
 
 .search-box input {
   width: 100%;
-  height: 38px;
-  padding: 0 12px 0 34px;
+  height: 36px;
+  padding: 0 10px 0 32px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
   background: var(--bg-app);
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
@@ -363,10 +465,10 @@ button {
   width: 100%;
   max-width: var(--content-max-width);
   margin: 0 auto;
-  padding: var(--space-6) var(--space-6) var(--space-8);
+  padding: var(--space-5) var(--space-5) var(--space-6);
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
 
 /* Grid Utilities */
@@ -378,23 +480,38 @@ button {
 
 .dashboard-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
-  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--space-5);
   align-items: start;
 }
 
 /* ==========================================================================
-   Responsive Breakpoints (Tablet <= 1023px, Mobile <= 767px)
+   Responsive Breakpoints (Compact Laptop <= 1280px, Tablet <= 1023px, Mobile <= 767px)
    ========================================================================== */
+
+@media (max-width: 1280px) {
+  :root {
+    --sidebar-width: 210px;
+  }
+
+  .topbar-subtitle {
+    display: none;
+  }
+}
 
 @media (max-width: 1120px) {
   .dashboard-split {
     grid-template-columns: 1fr;
   }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 1023px) {
   .sidebar {
+    width: 248px;
     transform: translateX(-100%);
     box-shadow: var(--shadow-modal);
   }
@@ -405,20 +522,18 @@ button {
 
   .main-wrapper {
     margin-left: 0;
+    width: 100%;
+    max-width: 100%;
   }
 
   .menu-toggle {
     display: inline-flex;
   }
-
-  .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 767px) {
   .topbar {
-    padding: 0 var(--space-4);
+    padding: 8px var(--space-3);
   }
 
   .topbar-subtitle,
@@ -428,7 +543,7 @@ button {
   }
 
   .page-content {
-    padding: var(--space-4) var(--space-4) var(--space-8);
+    padding: var(--space-4) var(--space-3) var(--space-6);
     gap: var(--space-4);
   }
 

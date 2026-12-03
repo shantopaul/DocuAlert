@@ -3,23 +3,27 @@
 const express = require('express');
 const documentService = require('../services/documentService');
 const { uploadDocumentFile } = require('../middleware/upload');
-const { requireVaultAccess } = require('../middleware/auth');
+const { requireAuth, requireVaultAccess } = require('../middleware/auth');
 const { asyncHandler } = require('../middleware/errorHandler');
 
 /**
  * Builds the /api/documents Express router.
  * Keeps HTTP parsing/responses separate from encryption and Cloudflare R2 logic.
  *
- * @param {{ r2Options?: Object, encryptionKey?: string }} [runtimeOptions]
+ * @param {{ r2Options?: Object, encryptionKey?: string, skipAuth?: boolean }} [runtimeOptions]
  */
 function createDocumentsRouter(runtimeOptions = {}) {
   const router = express.Router();
 
+  if (!runtimeOptions.skipAuth) {
+    router.use(requireAuth);
+  }
+
   // GET /api/documents/dashboard — Aggregated expiry KPIs & priority lists
   router.get(
     '/dashboard',
-    asyncHandler(async (_req, res) => {
-      const summary = await documentService.getDashboardSummary();
+    asyncHandler(async (req, res) => {
+      const summary = await documentService.getDashboardSummary(req.user?.id);
       res.status(200).json({
         success: true,
         data: summary,
@@ -32,6 +36,7 @@ function createDocumentsRouter(runtimeOptions = {}) {
     '/',
     asyncHandler(async (req, res) => {
       const documents = await documentService.listDocuments({
+        userId: req.user?.id,
         status: req.query.status,
         category: req.query.category,
         priority: req.query.priority,
@@ -54,7 +59,7 @@ function createDocumentsRouter(runtimeOptions = {}) {
       const created = await documentService.createDocument(
         req.body,
         req.file,
-        runtimeOptions
+        { ...runtimeOptions, userId: req.user?.id }
       );
 
       res.status(201).json({
@@ -72,7 +77,7 @@ function createDocumentsRouter(runtimeOptions = {}) {
       const { buffer, mimeType, fileName } =
         await documentService.getDecryptedDocumentFile(
           req.params.id,
-          runtimeOptions
+          { ...runtimeOptions, userId: req.user?.id }
         );
 
       const disposition =
@@ -102,7 +107,10 @@ function createDocumentsRouter(runtimeOptions = {}) {
   router.get(
     '/:id',
     asyncHandler(async (req, res) => {
-      const doc = await documentService.getDocumentById(req.params.id);
+      const doc = await documentService.getDocumentById(
+        req.params.id,
+        req.user?.id
+      );
       res.status(200).json({
         success: true,
         data: doc,
@@ -119,7 +127,7 @@ function createDocumentsRouter(runtimeOptions = {}) {
         req.params.id,
         req.body,
         req.file,
-        runtimeOptions
+        { ...runtimeOptions, userId: req.user?.id }
       );
 
       res.status(200).json({
@@ -138,7 +146,7 @@ function createDocumentsRouter(runtimeOptions = {}) {
         req.params.id,
         req.body,
         req.file,
-        runtimeOptions
+        { ...runtimeOptions, userId: req.user?.id }
       );
 
       res.status(200).json({
@@ -154,7 +162,7 @@ function createDocumentsRouter(runtimeOptions = {}) {
     asyncHandler(async (req, res) => {
       const result = await documentService.deleteDocument(
         req.params.id,
-        runtimeOptions
+        { ...runtimeOptions, userId: req.user?.id }
       );
 
       res.status(200).json({
