@@ -9,10 +9,10 @@
 
 - **Last Updated:** 2026-12-04
 - **Current Branch:** `feature/docualert`
-- **Current Phase:** **Phase 6 Complete** → Ready to start **Phase 7: Electron JS Desktop Application**
-- **Overall Progress:** `6 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete` — **Full Web App Complete!**)
-- **Active File Being Worked On:** `None` (Next up: `electron/preload.js`, `electron/main.js`, `electron/assets/`, `package.json` electron-builder config)
-- **Current Blocker(s):** Local `.env` with real Cloudflare R2 bucket credentials & `ENCRYPTION_KEY` is still pending for live cloud bucket upload/decrypt testing (all automated Phase 1–6 backend + frontend checks passed).
+- **Current Phase:** **Phase 7 Complete** → Ready to start **Phase 8: Testing, Render Live Deployment & Varsity Presentation Prep**
+- **Overall Progress:** `7 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete` — **Web App + Electron Windows `.exe` Complete!**)
+- **Active File Being Worked On:** `None` (Next up: `README.md`, end-to-end pre-deploy verification, Render Singapore live deploy)
+- **Current Blocker(s):** Local `.env` / Render environment variables (`ENCRYPTION_KEY`, `R2_*`, optional `EMAIL_*` & `SMS_*`) needed for live cloud deployment verification in Phase 8.
 
 ---
 
@@ -27,8 +27,8 @@
 | **Phase 4** | Smart Reminder Engine & Multi-Channel Notifications | **Done** | `routes/user.js` (profile + Vault PIN auth), `services/notification.js` (In-App, Desktop queue, Nodemailer Email, High-Priority SMS live + demo audit), `services/reminder.js` (smart suggestions, deduplication, hourly scheduler), `routes/reminders.js`, `routes/notifications.js`, mounted in `server.js` — verified |
 | **Phase 5** | Frontend Design System & Expiry Dashboard | **Done** | `tokens.css` (Light/Dark), `base.css` (responsive shell), `components.css`, `config.js`, `api.js`, `ui.js` (theme, drawer, live bell, toasts, modals), `index.html` & `dashboard.js` (KPIs, Expired Banner, Quick Renew Modal, High-Priority Email+SMS Watchlist) — verified |
 | **Phase 6** | Guided Upload, Secure Gallery, Reminders & Settings UI | **Done** | `upload.html`/`upload.js` (dropzone + Smart Priority + AES-256/R2 strip), `gallery.html`/`gallery.js` (sensitive privacy shield + Vault PIN unlock + decrypted viewer/edit/renew/delete), `reminders.html`/`reminders.js` (smart add + High-Priority SMS audit log), `settings.html`/`settings.js` (profile, PIN lock, health tiles, test alert) — verified |
-| **Phase 7** | Electron JS Desktop Application | **Next** | `electron/preload.js`, `electron/main.js`, System Tray, OS Notifications, Windows `.exe` build |
-| **Phase 8** | Testing, Render Live Deployment & Varsity Presentation Prep | **Pending** | `README.md`, GitHub push, Render Singapore deploy, final demo check |
+| **Phase 7** | Electron JS Desktop Application | **Done** | `electron/assets/icon.png` & `icon.ico`, hardened `preload.js` (`contextIsolation: true`), `main.js` (embedded Express launcher, System Tray background mode, Windows native OS notifications), `electron-builder` config — verified live Electron launch (`ELECTRON_SMOKE_OK`) + built `dist/DocuAlert-1.0.0-win-x64.exe` (106.28 MB) |
+| **Phase 8** | Testing, Render Live Deployment & Varsity Presentation Prep | **Next** | `README.md`, full E2E verification, Render Singapore deploy guide & checklist |
 
 ---
 
@@ -87,18 +87,23 @@
 - Built `public/settings.html` + `public/js/settings.js` with Owner profile & alert contacts (Email + Mobile SMS), channel toggles, Vault PIN lock management, live `/api/health` security tiles, and Send Test High-Priority Alert button.
 - Verified all 5 HTML pages & 5 JS controllers (`200 OK`, 172 page DOM refs + 65 shared shell refs matched, zero hardcoded `localhost`, zero browser `alert()`/`confirm()`).
 
+### 2026-12-04 — Phase 7: Electron JS Desktop Application (`feature/docualert`)
+- Generated 256×256 DocuAlert Vault Shield desktop icons (`electron/assets/icon.png` and `electron/assets/icon.ico`).
+- Implemented hardened `electron/preload.js` using `contextBridge.exposeInMainWorld('docuAlertDesktop', ...)` with `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`.
+- Implemented `electron/main.js` with single-instance lock, writable `userData` storage when packaged, embedded Express backend launcher (with optional `DOCUALERT_REMOTE_URL` remote mode), Windows System Tray background operation (hide-to-tray on close), and 30-second `/api/notifications/desktop-pending` native OS Notification polling.
+- Added `electron` + `electron-builder` `devDependencies` (production `npm audit --omit=dev` remains `0` vulnerabilities) and configured `package.json` `"build"` for portable Windows x64 `.exe` packaging.
+- Verified real Electron runtime launch (`ELECTRON_SMOKE_OK` with `DocuAlert — Expiry Dashboard` & `/api/health === "ok"`) and built standalone `dist/DocuAlert-1.0.0-win-x64.exe` (106.28 MB, gitignored).
+
 ---
 
 ## 4. Files Currently Being Worked On
 
-- *(Phase 6 complete — full DocuAlert Web UI ready! Ready to begin Phase 7 Electron Desktop App on next prompt.)*
+- *(Phase 7 complete — ready to begin final Phase 8 polish, E2E test suite, and Render live deploy readiness!)*
 
 | File | Phase | Status | Notes |
 | --- | --- | --- | --- |
-| `electron/preload.js` | Phase 7 | Next | Safe `contextBridge` API (`contextIsolation: true`, `nodeIntegration: false`) |
-| `electron/main.js` | Phase 7 | Next | Embedded Express server launcher, `BrowserWindow`, Windows System Tray, native OS Notification polling |
-| `electron/assets/` | Phase 7 | Next | App icon for taskbar, tray & `.exe` installer |
-| `package.json` | Phase 7 | Next | Add `electron`, `electron-builder` devDependencies & Windows `.exe` build configuration |
+| `README.md` | Phase 8 | Next | Complete setup, AES-256 + Cloudflare R2 guide, Electron `.exe` guide, and Render Singapore deploy docs |
+| `render.yaml` *(optional)* / Pre-deploy checks | Phase 8 | Next | Full E2E smoke test suite + Final Live Check verification |
 
 ---
 
