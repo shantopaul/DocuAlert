@@ -12,6 +12,7 @@ const {
   assertEncryptionConfig,
 } = require('./backend/utils/encryption');
 const { isR2Configured } = require('./backend/utils/r2');
+const documentsRouter = require('./backend/routes/documents');
 const {
   asyncHandler,
   notFoundHandler,
@@ -86,9 +87,11 @@ app.get(
   })
 );
 
-// Future API route mounts (Phases 3–4):
+// API routes
+app.use('/api/documents', documentsRouter);
+
+// Future API route mounts (Phase 4):
 // app.use('/api/user', ...);
-// app.use('/api/documents', ...);
 // app.use('/api/reminders', ...);
 // app.use('/api/notifications', ...);
 
