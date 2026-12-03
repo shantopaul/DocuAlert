@@ -12,7 +12,14 @@ const {
   assertEncryptionConfig,
 } = require('./backend/utils/encryption');
 const { isR2Configured } = require('./backend/utils/r2');
+const userRouter = require('./backend/routes/user');
 const documentsRouter = require('./backend/routes/documents');
+const remindersRouter = require('./backend/routes/reminders');
+const notificationsRouter = require('./backend/routes/notifications');
+const {
+  startReminderScheduler,
+  stopReminderScheduler,
+} = require('./backend/services/reminder');
 const {
   asyncHandler,
   notFoundHandler,
@@ -88,12 +95,10 @@ app.get(
 );
 
 // API routes
+app.use('/api/user', userRouter);
 app.use('/api/documents', documentsRouter);
-
-// Future API route mounts (Phase 4):
-// app.use('/api/user', ...);
-// app.use('/api/reminders', ...);
-// app.use('/api/notifications', ...);
+app.use('/api/reminders', remindersRouter);
+app.use('/api/notifications', notificationsRouter);
 
 // Structured 404 for unknown API endpoints
 app.use('/api', notFoundHandler);
@@ -107,7 +112,7 @@ app.use(errorHandler);
  * @param {number} [customPort]
  * @returns {Promise<import('http').Server>}
  */
-async function startServer(customPort) {
+async function startServer(customPort, options = {}) {
   if ((process.env.NODE_ENV || 'development') === 'production') {
     assertEncryptionConfig();
   } else {
@@ -134,7 +139,15 @@ async function startServer(customPort) {
       const activePort =
         address && typeof address === 'object' ? address.port : port;
       console.log(`DocuAlert server running on http://localhost:${activePort}`);
+
+      if (!options.skipScheduler) {
+        startReminderScheduler();
+      }
       resolve(server);
+    });
+
+    server.on('close', () => {
+      stopReminderScheduler();
     });
 
     server.on('error', reject);
