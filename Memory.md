@@ -9,10 +9,10 @@
 
 - **Last Updated:** 2026-12-04
 - **Current Branch:** `feature/docualert`
-- **Current Phase:** **Phase 1 Complete** → Ready to start **Phase 2: Core Security — AES-256 Encryption & Cloudflare R2**
-- **Overall Progress:** `1 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete`)
-- **Active File Being Worked On:** `None` (Next up: `backend/utils/encryption.js`, `backend/utils/r2.js`, `backend/middleware/upload.js`, `backend/middleware/auth.js`)
-- **Current Blocker(s):** Cloudflare R2 credentials & `ENCRYPTION_KEY` will be needed in local `.env` to run live R2 round-trip verification in Phase 2.
+- **Current Phase:** **Phase 2 Complete** → Ready to start **Phase 3: Document CRUD, Metadata & Expiry Engine**
+- **Overall Progress:** `2 / 8` Coding Phases Completed (`Pre-coding docs: 6 / 6 Complete`)
+- **Active File Being Worked On:** `None` (Next up: `backend/utils/dateStatus.js`, `backend/routes/documents.js`, `server.js` route mount)
+- **Current Blocker(s):** Local `.env` with real Cloudflare R2 bucket credentials & `ENCRYPTION_KEY` is still pending for live cloud bucket round-trip tests (all crypto, mock R2 S3, upload, and auth tests passed).
 
 ---
 
@@ -22,8 +22,8 @@
 | --- | --- | --- | --- |
 | **Phase 0** | Pre-Coding Documentation (`PRD`, `Architecture`, `Rules`, `Phases`, `Design`, `Memory`) | **Done** | All 6 planning documents created from `docualert-details.md` & `docualert-live-deploy.md` |
 | **Phase 1** | Project Foundation & Server Skeleton | **Done** | Root `package.json`, `.gitignore`, `.env.example`, folder scaffold, `constants.js`, atomic `storage.js`, `errorHandler.js`, `server.js`, starter `public/index.html` — verified (`npm audit` 0 vulnerabilities, `/api/health` 200 OK) |
-| **Phase 2** | Core Security — AES-256 Encryption & Cloudflare R2 | **Next** | `encryption.js`, `r2.js`, `upload.js` (memoryStorage), `auth.js` |
-| **Phase 3** | Document CRUD, Metadata & Expiry Engine | **Pending** | `dateStatus.js`, `routes/documents.js`, Renewal endpoint |
+| **Phase 2** | Core Security — AES-256 Encryption & Cloudflare R2 | **Done** | `encryption.js` (AES-256-GCM + unique 12-byte IV), `r2.js` (private S3-compatible client), `upload.js` (memoryStorage + magic-byte signature validation), `auth.js` (scrypt PIN + vault sessions), startup fail-fast checks — verified |
+| **Phase 3** | Document CRUD, Metadata & Expiry Engine | **Next** | `dateStatus.js`, `routes/documents.js`, Renewal endpoint |
 | **Phase 4** | Smart Reminder Engine & Multi-Channel Notifications | **Pending** | `services/reminder.js`, `services/notification.js` (In-App, Email, High-Priority SMS), `routes/user.js` |
 | **Phase 5** | Frontend Design System & Expiry Dashboard | **Pending** | `tokens.css`, `base.css`, `components.css`, `index.html`, `dashboard.js` |
 | **Phase 6** | Guided Upload, Secure Gallery, Reminders & Settings UI | **Pending** | `upload.html`, `gallery.html`, `reminders.html`, `settings.html` |
@@ -52,18 +52,25 @@
 - Implemented Express server entry point in `server.js` (honors `process.env.PORT || 3000`, serves `public/`, exposes `GET /api/health` with safe boolean readiness flags) and starter `public/index.html`.
 - Verified all Phase 1 tasks via automated assertions (constants, 10 concurrent atomic writes, `/api/health` 200 OK, `/api/unknown` 404 JSON, malformed JSON 400 handling, static `/` 200 OK, and live `PORT=4123 node server.js` smoke test).
 
+### 2026-12-04 — Phase 2: Core Security — AES-256 Encryption & Cloudflare R2 (`feature/docualert`)
+- Implemented `backend/utils/encryption.js` (`aes-256-gcm`, 256-bit key validation, unique random 12-byte IV per upload, 16-byte GCM auth tag tamper detection, zero secret leakage).
+- Implemented `backend/utils/r2.js` (`@aws-sdk/client-s3` targeting private Cloudflare R2 endpoint, `vault/<docId>/<timestamp>.enc` opaque keys, `application/octet-stream` uploads, stream-to-Buffer downloads, permanent deletes, and `checkR2Connection`).
+- Implemented `backend/middleware/upload.js` (strict `multer.memoryStorage()`, 10 MB limit, MIME allowlist, and JPEG/PNG/WebP/PDF magic-byte signature verification — zero local disk writes).
+- Implemented `backend/middleware/auth.js` (`scrypt` + `timingSafeEqual` owner Vault PIN verification, expiring bearer session tokens, and `requireVaultAccess` middleware).
+- Wired `encryption.js` & `r2.js` checks into `server.js` health flags and production fail-fast startup validation.
+- Verified all Phase 2 security requirements via automated test suite (AES-256-GCM round-trip, IV uniqueness, 1-byte ciphertext & authTag tamper rejection, wrong/missing key rejection, mock R2 S3 upload/download/delete/404, memory-only multipart upload, spoofed MIME & >10 MB rejection, Vault PIN & session auth, production fail-fast check).
+
 ---
 
 ## 4. Files Currently Being Worked On
 
-- *(Phase 1 complete — ready to begin Phase 2 on next prompt.)*
+- *(Phase 2 complete — ready to begin Phase 3 on next prompt.)*
 
 | File | Phase | Status | Notes |
 | --- | --- | --- | --- |
-| `backend/utils/encryption.js` | Phase 2 | Next | AES-256-GCM buffer encryption & decryption with unique 12-byte IV & auth tag |
-| `backend/utils/r2.js` | Phase 2 | Next | Private Cloudflare R2 S3-compatible upload, download, and delete |
-| `backend/middleware/upload.js` | Phase 2 | Next | Multer `memoryStorage()` with 10 MB cap and strict MIME validation |
-| `backend/middleware/auth.js` | Phase 2 | Next | Owner PIN/session check for protected vault decryption |
+| `backend/utils/dateStatus.js` | Phase 3 | Next | Timezone-safe day difference & `Valid` / `Expiring Soon` / `Expired` status resolver |
+| `backend/routes/documents.js` | Phase 3 | Next | Full Document CRUD, encrypted R2 file stream, dashboard aggregation, renewal endpoint |
+| `server.js` | Phase 3 | Next | Mount `/api/documents` route |
 
 ---
 
