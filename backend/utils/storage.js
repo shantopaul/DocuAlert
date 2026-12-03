@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const DEFAULT_DATA_DIR = path.join(__dirname, '..', 'data');
 
 const STORE_DEFAULTS = {
+  users: () => [],
   documents: () => [],
   reminders: () => [],
   notifications: () => [],

@@ -2,6 +2,11 @@
 
 const crypto = require('crypto');
 const { readStore } = require('../utils/storage');
+const {
+  verifyAuthToken,
+  findAccountById,
+  toPublicAccount,
+} = require('../services/authService');
 const { AppError } = require('./errorHandler');
 
 const SCRYPT_KEY_LENGTH = 64;
@@ -9,22 +14,20 @@ const DEFAULT_SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const MIN_PIN_LENGTH = 4;
 const MAX_PIN_LENGTH = 32;
 
-// In-memory unlocked vault sessions: Map<token, expiresAtMs>
-const activeSessions = new Map();
+// In-memory unlocked Vault PIN sessions: Map<token, expiresAtMs>
+const activeVaultSessions = new Map();
 
 function pruneExpiredSessions() {
   const now = Date.now();
-  for (const [token, expiresAt] of activeSessions.entries()) {
+  for (const [token, expiresAt] of activeVaultSessions.entries()) {
     if (expiresAt <= now) {
-      activeSessions.delete(token);
+      activeVaultSessions.delete(token);
     }
   }
 }
 
 /**
  * Hashes an owner Vault PIN/passcode using Node built-in scrypt with a unique random salt.
- * @param {string} pin
- * @returns {{ hash: string, salt: string }}
  */
 function hashPin(pin) {
   const normalized = String(pin || '').trim();
@@ -49,10 +52,6 @@ function hashPin(pin) {
 
 /**
  * Verifies a candidate Vault PIN against stored scrypt hash & salt using timingSafeEqual.
- * @param {string} pin
- * @param {string} storedHash
- * @param {string} storedSalt
- * @returns {boolean}
  */
 function verifyPin(pin, storedHash, storedSalt) {
   if (!pin || !storedHash || !storedSalt) {
@@ -75,37 +74,27 @@ function verifyPin(pin, storedHash, storedSalt) {
   }
 }
 
-/**
- * Creates a temporary unlocked vault session token for the verified owner.
- * @param {number} [ttlMs]
- * @returns {{ token: string, expiresAt: string }}
- */
 function createVaultSession(ttlMs = DEFAULT_SESSION_TTL_MS) {
   pruneExpiredSessions();
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAtMs = Date.now() + ttlMs;
-  activeSessions.set(token, expiresAtMs);
+  activeVaultSessions.set(token, expiresAtMs);
   return {
     token,
     expiresAt: new Date(expiresAtMs).toISOString(),
   };
 }
 
-/**
- * Validates whether a bearer session token is active and unexpired.
- * @param {string} token
- * @returns {boolean}
- */
 function isValidVaultSession(token) {
   if (!token || typeof token !== 'string') {
     return false;
   }
-  const expiresAt = activeSessions.get(token);
+  const expiresAt = activeVaultSessions.get(token);
   if (!expiresAt) {
     return false;
   }
   if (expiresAt <= Date.now()) {
-    activeSessions.delete(token);
+    activeVaultSessions.delete(token);
     return false;
   }
   return true;
@@ -113,12 +102,12 @@ function isValidVaultSession(token) {
 
 function revokeVaultSession(token) {
   if (token) {
-    activeSessions.delete(token);
+    activeVaultSessions.delete(token);
   }
 }
 
 function clearVaultSessions() {
-  activeSessions.clear();
+  activeVaultSessions.clear();
 }
 
 function extractBearerToken(req) {
@@ -129,21 +118,66 @@ function extractBearerToken(req) {
 }
 
 /**
+ * Express middleware requiring a valid signed user login session token.
+ * Attaches req.user (sanitized public account) and req.authAccount (full account record).
+ */
+async function requireAuth(req, _res, next) {
+  try {
+    const token = extractBearerToken(req);
+    const payload = verifyAuthToken(token);
+
+    if (!payload) {
+      return next(
+        new AppError(
+          401,
+          'AUTH_REQUIRED',
+          'Please sign in to access your DocuAlert vault.'
+        )
+      );
+    }
+
+    const account = await findAccountById(payload.uid);
+    if (!account) {
+      return next(
+        new AppError(
+          401,
+          'AUTH_REQUIRED',
+          'Your session is no longer valid. Please sign in again.'
+        )
+      );
+    }
+
+    req.authToken = token;
+    req.authAccount = account;
+    req.user = toPublicAccount(account);
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
  * Express middleware protecting document decryption/view endpoints when Owner Vault Lock is enabled.
- * Accepts either:
- *  - Authorization: Bearer <vaultSessionToken>
+ * Accepts:
+ *  - X-Vault-Token: <vaultSessionToken>
+ *  - Authorization: Bearer <vaultSessionToken> (legacy compatibility)
  *  - X-Vault-Pin: <ownerPin>
  */
 async function requireVaultAccess(req, _res, next) {
   try {
-    const user = await readStore('user');
+    const user = req.authAccount || (await readStore('user'));
 
     if (!user.vaultLockEnabled || !user.vaultPinHash || !user.vaultPinSalt) {
       return next();
     }
 
-    const token = extractBearerToken(req);
-    if (token && isValidVaultSession(token)) {
+    const vaultHeader = req.headers && req.headers['x-vault-token'];
+    if (typeof vaultHeader === 'string' && isValidVaultSession(vaultHeader.trim())) {
+      return next();
+    }
+
+    const bearer = extractBearerToken(req);
+    if (bearer && isValidVaultSession(bearer)) {
       return next();
     }
 
@@ -174,5 +208,7 @@ module.exports = {
   isValidVaultSession,
   revokeVaultSession,
   clearVaultSessions,
+  extractBearerToken,
+  requireAuth,
   requireVaultAccess,
 };
