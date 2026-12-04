@@ -24,9 +24,9 @@
   gap: 20px;
   color: #ffffff;
   background:
-    radial-gradient(circle at 15% 18%, rgba(99, 102, 241, 0.42), transparent 48%),
-    radial-gradient(circle at 85% 82%, rgba(37, 99, 235, 0.4), transparent 52%),
-    linear-gradient(155deg, #0f172a 0%, #172554 52%, #1e1b4b 100%);
+    radial-gradient(circle at 14% 16%, rgba(16, 185, 129, 0.28), transparent 46%),
+    radial-gradient(circle at 86% 84%, rgba(56, 189, 248, 0.24), transparent 50%),
+    linear-gradient(155deg, #071929 0%, #0f3d5e 54%, #0b4f52 100%);
 }
 
 .auth-hero::before {
@@ -55,8 +55,8 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #3b82f6, #6366f1);
-  box-shadow: 0 10px 24px rgba(59, 130, 246, 0.35);
+  background: linear-gradient(135deg, #0ea5e9, #10b981);
+  box-shadow: 0 10px 24px rgba(16, 185, 129, 0.32);
 }
 
 .auth-hero-brand-name {
@@ -140,9 +140,9 @@
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  background: rgba(99, 102, 241, 0.25);
-  border: 1px solid rgba(165, 180, 252, 0.3);
-  color: #c7d2fe;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(110, 231, 183, 0.3);
+  color: #a7f3d0;
   display: grid;
   place-items: center;
   flex-shrink: 0;
