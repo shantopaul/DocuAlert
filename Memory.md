@@ -164,6 +164,12 @@
   - **Integrated Flexible Entry & Clean Single-Line Presets:** Moved the `DD/MM/YYYY` / `15 Aug 2030` text box inside `.doc-cal-popover` so preset chips (`Today`, `-1 Yr`, `-5 Yr`, `Clear`, and `+6 Mo` .. `+10 Yr`) sit cleanly on a single compact line with zero field overlap or double-row clutter, plus centered mobile sheet backdrop support.
 - Verified `ui.js` syntax + `parseFlexibleDate`/`paginate` helpers, CSS braces (`components.css`: 433), and HTTP `200` on `/js/ui.js` & `/css/components.css`.
 
+### 2026-12-04 — Custom DocuAlert Vector Logo, Favicon Suite & Desktop Icons (`feature/docualert`)
+- Designed bespoke Deep Vault Navy → Teal → Secure Emerald document-and-shield emblem (`frontend/assets/logo.svg`, `frontend/assets/favicon.svg`, `frontend/site.webmanifest`).
+- Rendered 4× supersampled antialiased PNG and multi-resolution ICO assets (`frontend/favicon.ico`, `frontend/assets/favicon-32x32.png`, `frontend/assets/apple-touch-icon.png`, `frontend/assets/favicon-192x192.png`, `frontend/assets/favicon-512x512.png`, `desktop/assets/icon.png`, `desktop/assets/icon.ico`).
+- Wired favicon/manifest links and `.brand-mark` (`assets/logo.svg`) across all 6 HTML pages (`index.html`, `upload.html`, `gallery.html`, `reminders.html`, `settings.html`, `login.html`) and updated `.brand-mark` container styles in `frontend/css/base.css` and `frontend/css/auth.css`.
+- Visually verified `desktop/assets/icon.png` & `favicon-32x32.png`, checked CSS braces (`base.css`: 85, `auth.css`: 71), and confirmed HTTP `200` on all 12 static HTML + icon routes via `server.js`.
+
 ---
 
 ## 4. Files Currently Being Worked On
