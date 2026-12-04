@@ -189,15 +189,31 @@
   }
 
   function renderViewerMetadata(doc) {
+    const badgesEl = document.getElementById('viewer-badges');
+    if (badgesEl) {
+      badgesEl.innerHTML = [
+        UI.renderStatusBadge(doc.status),
+        UI.renderPriorityBadge(doc.priority),
+        doc.isSensitive
+          ? '<span class="badge badge-sensitive">Sensitive Shield</span>'
+          : '<span class="badge badge-neutral">Standard Vault</span>',
+      ].join('');
+    }
+
+    const countdown = UI.formatCountdown(doc.daysRemaining, doc.status);
     const metaGrid = document.getElementById('viewer-meta-grid');
     metaGrid.innerHTML = `
       <div><span>Document Type</span><strong>${UI.escapeHtml(doc.documentType)}</strong></div>
       <div><span>Category</span><strong>${UI.escapeHtml(doc.category)}</strong></div>
-      <div><span>Priority</span><strong>${UI.escapeHtml(doc.priority)}</strong></div>
+      <div><span>Countdown</span><strong class="mono">${UI.escapeHtml(countdown)}</strong></div>
       <div><span>Issue Date</span><strong class="mono">${UI.escapeHtml(doc.issueDate || '—')}</strong></div>
       <div><span>Expiry Date</span><strong class="mono">${UI.escapeHtml(doc.expiryDate || 'No Expiry')}</strong></div>
-      <div><span>Storage Security</span><strong>AES-256-GCM • Cloudflare R2</strong></div>
-      <div style="grid-column: 1 / -1;"><span>Connection / Note</span><strong>${UI.escapeHtml(doc.connectionNote || 'None')}</strong></div>
+      <div><span>Storage Security</span><strong>AES-256-GCM • R2</strong></div>
+      ${
+        doc.connectionNote
+          ? `<div style="grid-column: 1 / -1;"><span>Connection / Note</span><strong>${UI.escapeHtml(doc.connectionNote)}</strong></div>`
+          : ''
+      }
     `;
   }
 
@@ -215,13 +231,26 @@
     state.activeDoc = doc;
     revokeActiveBlob();
 
+    const dialog = document.getElementById('viewer-modal-dialog');
+    const expandBtn = document.getElementById('viewer-expand-btn');
+    if (dialog) dialog.classList.remove('is-expanded');
+    if (expandBtn) {
+      expandBtn.setAttribute('aria-pressed', 'false');
+      expandBtn.textContent = 'Expand View';
+    }
+
     document.getElementById('viewer-title').textContent = doc.name;
     document.getElementById('viewer-subtitle').textContent =
-      `${doc.documentType} • ${doc.isSensitive ? 'Sensitive' : 'Non-sensitive'} • ${doc.status}`;
+      `${doc.originalFileName || doc.documentType} • Decrypted in memory`;
     renderViewerMetadata(doc);
 
     const stage = document.getElementById('viewer-stage');
+    const pdfBar = document.getElementById('viewer-pdf-bar');
+    const openTabLink = document.getElementById('viewer-open-tab-link');
     const downloadLink = document.getElementById('viewer-download-link');
+    stage.classList.remove('viewer-stage--pdf', 'viewer-stage--image');
+    if (pdfBar) pdfBar.hidden = true;
+    if (openTabLink) openTabLink.removeAttribute('href');
     downloadLink.hidden = true;
     stage.innerHTML = '<p class="panel-subtitle">Fetching ciphertext from Cloudflare R2 and decrypting via AES-256-GCM...</p>';
 
@@ -234,14 +263,24 @@
 
       stage.innerHTML = '';
       if (contentType.includes('pdf')) {
+        stage.classList.add('viewer-stage--pdf');
         const frame = document.createElement('iframe');
-        frame.src = url;
+        frame.src = `${url}#toolbar=1&navpanes=0&view=FitH`;
         frame.title = doc.name;
         stage.appendChild(frame);
+        if (pdfBar && openTabLink) {
+          openTabLink.href = url;
+          pdfBar.hidden = false;
+        }
       } else {
+        stage.classList.add('viewer-stage--image');
         const img = document.createElement('img');
         img.src = url;
         img.alt = doc.name;
+        img.title = 'Click to toggle 1:1 zoom';
+        img.addEventListener('click', () => {
+          img.classList.toggle('is-zoomed');
+        });
         stage.appendChild(img);
       }
 
@@ -386,6 +425,17 @@
     });
 
     // Viewer modal action buttons
+    const expandBtn = document.getElementById('viewer-expand-btn');
+    if (expandBtn) {
+      expandBtn.addEventListener('click', () => {
+        const dialog = document.getElementById('viewer-modal-dialog');
+        if (!dialog) return;
+        const expanded = dialog.classList.toggle('is-expanded');
+        expandBtn.setAttribute('aria-pressed', expanded ? 'true' : 'false');
+        expandBtn.textContent = expanded ? 'Compact View' : 'Expand View';
+      });
+    }
+
     document.getElementById('viewer-edit-btn').addEventListener('click', () => {
       if (state.activeDoc) {
         UI.closeModal('viewer-modal');

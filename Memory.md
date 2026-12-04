@@ -134,6 +134,11 @@
 - Upgraded `.toggle-row` checkboxes to sleek 44×24px pill switches with `--color-accent` active track, added `.reminder-panel-icon` panel headers, `.status-tile--ok` / `.status-tile--warn` highlights, `.btn-vault-submit` on `Save Settings`, `16px`/`44px+` mobile inputs, full-width mobile CTAs, and `prefers-reduced-motion` guard in `frontend/css/components.css`.
 - Verified `node --check frontend/js/settings.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 337), all 20 `settings.js` DOM bindings, and `200 OK` responses on `/settings.html`, `/css/components.css`, and `/js/settings.js` from `server.js`.
 
+### 2026-12-04 — Decrypted Document Preview Modal Optimization (`feature/docualert`)
+- Expanded `#viewer-modal` (`.modal--viewer` up to `980px` / `1340px` expanded via `#viewer-expand-btn`) with larger flush PDF stage (`.viewer-stage--pdf`, `height: clamp(340px, 56vh, 620px)`), `#toolbar=1&navpanes=0&view=FitH` PDF framing to hide the cramped sidebar thumbnail strip, `#viewer-pdf-bar` with `Open Full Tab` link (`#viewer-open-tab-link`) for mobile browsers, and click-to-zoom 1:1 image inspection (`is-zoomed`).
+- Upgraded modal metadata (`#viewer-badges`, Countdown pill, conditional `Connection / Note`), `.btn-vault-submit` download button, and stacked 2-column mobile footer/meta styling in `frontend/gallery.html`, `frontend/js/gallery.js`, and `frontend/css/components.css`.
+- Verified `node --check frontend/js/gallery.js`, CSS brace balance (`components.css`: 356), all 52 `gallery.js` DOM bindings, and `200 OK` on `/gallery.html`.
+
 ---
 
 ## 4. Files Currently Being Worked On
