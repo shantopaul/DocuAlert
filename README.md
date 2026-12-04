@@ -278,8 +278,28 @@ Deployed live at **[https://docualert-7eym.onrender.com](https://docualert-7eym.
 
 ---
 
+## 13. Team Alpha & Academic Credits
+
+> **Course:** SE 235 / SE 236 — Desktop & Web Programming Lab *(Semester: 6th, Fall 2026)*  
+> **Department:** Software Engineering, **Daffodil International University (DIU)**  
+> **Group:** Team Alpha (`Section F1`, `Batch 44`)  
+> **Course Instructor / Supervisor:** **Pranto Saha**, Lecturer, Department of Software Engineering, DIU
+
+### Team Members
+
+| No. | Full Name | Student ID | University Email | Project Role |
+| :---: | --- | --- | --- | --- |
+| 1 | **Shanto Paul** | `251-35-115` | [251-35-115@diu.edu.bd](mailto:251-35-115@diu.edu.bd) | Team Leader & Full-Stack Lead |
+| 2 | **MD. Rahad Hasan** | `251-35-134` | [251-35-134@diu.edu.bd](mailto:251-35-134@diu.edu.bd) | Front-End Developer |
+| 3 | **Mirza Mohammad Salah Uddin** | `251-35-274` | [251-35-274@diu.edu.bd](mailto:251-35-274@diu.edu.bd) | Back-End Developer |
+| 4 | **Mithun Hossain** | `251-35-298` | [251-35-298@diu.edu.bd](mailto:251-35-298@diu.edu.bd) | Database / Desktop Developer |
+| 5 | **Jannatul Ferdous Asha** | `251-35-352` | [251-35-352@diu.edu.bd](mailto:251-35-352@diu.edu.bd) | QA & Documentation |
+
+---
+
 <div align="center">
 
-Built by **Shanto Paul** · **[GitHub Repository](https://github.com/shantopaul/DocuAlert)**
+Built by **Team Alpha** · **Department of Software Engineering, Daffodil International University**  
+**[Live Web App](https://docualert-7eym.onrender.com)** · **[Latest Release v1.0.0](https://github.com/shantopaul/DocuAlert/releases/tag/v1.0.0)** · **[GitHub Repository](https://github.com/shantopaul/DocuAlert)**
 
 </div>
