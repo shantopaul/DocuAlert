@@ -170,6 +170,11 @@
 - Wired favicon/manifest links and `.brand-mark` (`assets/logo.svg`) across all 6 HTML pages (`index.html`, `upload.html`, `gallery.html`, `reminders.html`, `settings.html`, `login.html`) and updated `.brand-mark` container styles in `frontend/css/base.css` and `frontend/css/auth.css`.
 - Visually verified `desktop/assets/icon.png` & `favicon-32x32.png`, checked CSS braces (`base.css`: 85, `auth.css`: 71), and confirmed HTTP `200` on all 12 static HTML + icon routes via `server.js`.
 
+### 2026-12-04 — Windows Desktop `.exe` Build & Packaged Runtime Verification (`feature/docualert`)
+- Updated `package.json` (`build.asarUnpack: ["desktop/assets/**"]`) and `desktop/main.js` (`resolveDesktopAsset()` + Windows `WINDOW_ICON_PATH` using `desktop/assets/icon.ico` alongside `icon.png` + `DOCUALERT_SMOKE_OUT` verification hook) so the new DocuAlert Swiss Vault logo & `.ico`/`.png` icons unpack cleanly outside ASAR for Win32 window, taskbar, tray, and toast notifications.
+- Built portable Windows binary via `npm run build:win` producing `dist/DocuAlert-1.0.0-win-x64.exe` (~111.6 MB) and `dist/win-unpacked/DocuAlert.exe`.
+- Verified Electron dev smoke test (`npx electron desktop/main.js`) and live packaged smoke tests on BOTH `dist/win-unpacked/DocuAlert.exe` (`EXIT=0`) and standalone `dist/DocuAlert-1.0.0-win-x64.exe` (`EXIT=0`, `healthStatus: "ok"`, `logoStatus: 200`, `iconExists: true`, `pngIconExists: true`, `isPackaged: true`).
+
 ---
 
 ## 4. Files Currently Being Worked On

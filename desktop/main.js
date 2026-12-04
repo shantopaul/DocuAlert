@@ -13,9 +13,26 @@ const {
   shell,
 } = require('electron');
 
+function resolveDesktopAsset(filename) {
+  const unpacked = path.join(
+    process.resourcesPath || '',
+    'app.asar.unpacked',
+    'desktop',
+    'assets',
+    filename
+  );
+  if (app.isPackaged && fs.existsSync(unpacked)) {
+    return unpacked;
+  }
+  return path.join(__dirname, 'assets', filename);
+}
+
 const APP_ID = 'com.docualert.app';
 const DESKTOP_POLL_INTERVAL_MS = 30 * 1000; // 30 seconds
-const ICON_PATH = path.join(__dirname, 'assets', 'icon.png');
+const ICON_PATH = resolveDesktopAsset('icon.png');
+const WINDOW_ICON_PATH = resolveDesktopAsset(
+  process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+);
 
 let mainWindow = null;
 let tray = null;
@@ -170,8 +187,9 @@ async function triggerManualReminderCheck() {
 function createTray() {
   if (tray) return;
 
-  const trayIcon = fs.existsSync(ICON_PATH)
-    ? nativeImage.createFromPath(ICON_PATH).resize({ width: 16, height: 16 })
+  const traySource = fs.existsSync(ICON_PATH) ? ICON_PATH : WINDOW_ICON_PATH;
+  const trayIcon = fs.existsSync(traySource)
+    ? nativeImage.createFromPath(traySource).resize({ width: 16, height: 16 })
     : nativeImage.createEmpty();
 
   tray = new Tray(trayIcon);
@@ -225,7 +243,7 @@ function createMainWindow() {
     minWidth: 960,
     minHeight: 640,
     title: 'DocuAlert — Document Expiry Manager',
-    icon: fs.existsSync(ICON_PATH) ? ICON_PATH : undefined,
+    icon: fs.existsSync(WINDOW_ICON_PATH) ? WINDOW_ICON_PATH : ICON_PATH,
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -321,18 +339,32 @@ app.whenReady().then(async () => {
           const title = mainWindow.getTitle();
           const healthRes = await fetch(`${activeBaseUrl}/api/health`);
           const health = await healthRes.json();
-          console.log(
-            'ELECTRON_SMOKE_OK',
-            JSON.stringify({
-              title,
-              baseUrl: activeBaseUrl,
-              healthStatus: health?.data?.status,
-            })
-          );
+          const logoRes = await fetch(`${activeBaseUrl}/assets/logo.svg`);
+          const smokeSummary = {
+            title,
+            baseUrl: activeBaseUrl,
+            healthStatus: health?.data?.status,
+            logoStatus: logoRes.status,
+            iconExists: fs.existsSync(WINDOW_ICON_PATH),
+            pngIconExists: fs.existsSync(ICON_PATH),
+            isPackaged: app.isPackaged,
+          };
+          const smokeLine = `ELECTRON_SMOKE_OK ${JSON.stringify(smokeSummary)}`;
+          console.log(smokeLine);
+          if (process.env.DOCUALERT_SMOKE_OUT) {
+            fs.writeFileSync(process.env.DOCUALERT_SMOKE_OUT, `${smokeLine}\n`, 'utf8');
+          }
           isQuitting = true;
           app.quit();
         } catch (err) {
           console.error('ELECTRON_SMOKE_FAILED', err);
+          if (process.env.DOCUALERT_SMOKE_OUT) {
+            fs.writeFileSync(
+              process.env.DOCUALERT_SMOKE_OUT,
+              `ELECTRON_SMOKE_FAILED ${err.message}\n`,
+              'utf8'
+            );
+          }
           process.exit(1);
         }
       });

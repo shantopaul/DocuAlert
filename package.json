@@ -29,6 +29,9 @@
     "extraMetadata": {
       "main": "desktop/main.js"
     },
+    "asarUnpack": [
+      "desktop/assets/**"
+    ],
     "directories": {
       "output": "dist"
     },
