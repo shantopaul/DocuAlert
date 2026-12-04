@@ -1,201 +1,67 @@
-# DocuAlert — Document Expiry Manager
+<div align="center">
 
-> **Secure AES-256 Encrypted Document Vault & Smart Multi-Channel Expiry Reminder System**  
-> **Platforms:** Unified Web Application + Windows Desktop Application (Electron JS)  
-> **Storage & Security:** In-Memory AES-256-GCM Encryption → Private Cloudflare R2 Object Storage
+<img src="frontend/assets/logo.svg" alt="DocuAlert Logo" width="88" height="88" />
 
----
+# DocuAlert
 
-## Table of Contents
+### Encrypted Document Vault & Multi-Channel Expiry Command Center
 
-1. [Overview](#1-overview)
-2. [Problem & Solution](#2-problem--solution)
-3. [Key Features](#3-key-features)
-4. [Technology Stack](#4-technology-stack)
-5. [System Architecture & Encryption Pipeline](#5-system-architecture--encryption-pipeline)
-6. [Project Folder Structure](#6-project-folder-structure)
-7. [Smart Priority & Notification Matrix](#7-smart-priority--notification-matrix)
-8. [REST API Reference](#8-rest-api-reference)
-9. [Quick Start — Local Setup](#9-quick-start--local-setup)
-10. [Environment Variables (`.env`)](#10-environment-variables-env)
-11. [Running & Building the Desktop App (Electron JS)](#11-running--building-the-desktop-app-electron-js)
-12. [Live Web Deployment on Render](#12-live-web-deployment-on-render)
-13. [Security Architecture Summary](#13-security-architecture-summary)
-14. [Project Documentation Suite](#14-project-documentation-suite)
+**Zero-Disk AES-256-GCM Encryption** · **Private Cloudflare R2** · **Cloudflare D1 SQLite** · **Web App + Windows Desktop Installer**
+
+[![Live Web App](https://img.shields.io/badge/Live_Demo-docualert--7eym.onrender.com-059669?style=for-the-badge&logo=render&logoColor=white)](https://docualert-7eym.onrender.com)
+[![Node.js](https://img.shields.io/badge/Node.js-18%20%2F%2020%2B-0f3d5e?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Electron Desktop](https://img.shields.io/badge/Desktop-Electron_JS-0f766e?style=for-the-badge&logo=electron&logoColor=white)](#9-windows-desktop-app--real-setup-installer)
+[![Cloudflare R2 & D1](https://img.shields.io/badge/Cloudflare-R2_%2B_D1_SQL-f38020?style=for-the-badge&logo=cloudflare&logoColor=white)](#4-technology-stack)
+[![Security](https://img.shields.io/badge/Cipher-AES--256--GCM-10b981?style=for-the-badge&logo=letsencrypt&logoColor=white)](#11-security-architecture-summary)
+
+[Live Web App](https://docualert-7eym.onrender.com) · [Features](#2-platform-capabilities) · [Architecture](#5-system-architecture--encryption-pipeline) · [REST API](#7-rest-api-reference) · [Windows Installer](#9-windows-desktop-app--real-setup-installer) · [Quick Start](#8-quick-start--local-setup)
+
+</div>
 
 ---
 
 ## 1. Overview
 
-**DocuAlert** is a full-stack **Web + Desktop Document Expiry Management System** designed to store important personal and official documents — such as **NID, Passport, Driving License, Birth Certificate, Academic Certificates, Trade License, and Vehicle Documents** — in a centralized, encrypted vault and notify users proactively before any document expires.
+**DocuAlert** is a unified **Web + Windows Desktop Document Expiry Management System** built to safeguard critical personal and official documents — **Passports, National IDs (NID), Driving Licenses, Birth Certificates, Academic Certificates, Trade Licenses, and Vehicle Papers** — inside a zero-knowledge encrypted vault while delivering proactive multi-channel renewal alerts before any deadline passes.
 
-Every uploaded file is encrypted on the Node.js backend using **AES-256-GCM** (with a unique random 12-byte IV and 16-byte authentication tag per upload) strictly in memory before being stored in a **private Cloudflare R2 bucket**. Raw files never touch local server disks and are never exposed via public URLs.
+Every file is **AES-256-GCM encrypted strictly in server RAM** with a unique 12-byte random IV and 16-byte authentication tag before being streamed into a **private Cloudflare R2 bucket**. Unencrypted files never touch local server disks and never receive public URLs. Metadata and multi-user accounts persist cleanly in **Cloudflare D1 Serverless SQLite** with atomic JSON fallback.
 
-Reminders are delivered across **four channels**:
-- **In-App Notifications** (live bell drawer + expiry radar highlights)
-- **Email Notifications** (Nodemailer via Gmail App Password / SMTP)
-- **Desktop Native Notifications** (Electron JS + Windows System Tray background monitoring)
-- **Mobile SMS Notifications for High-Priority Documents** *(supervisor-requested feature — triggers alongside Email for critical documents like Passports, NIDs, and Driving Licenses)*
+### Why DocuAlert?
 
----
-
-## 2. Problem & Solution
-
-| Everyday Problem | How DocuAlert Solves It |
+| Real-World Problem | DocuAlert Solution |
 | --- | --- |
-| Important documents (Passport, NID, Driving License, Vehicle papers) have scattered expiry dates that are easy to forget. | Automatically tracks expiry dates, computes live status (`Expired`, `Expiring Soon`, `Valid`), and sends tiered alerts well ahead of deadlines. |
-| Late renewals cause unnecessary delays, travel disruptions, and late fines. | Surfaces expired items in an urgent Dashboard banner with a one-click **Renew** workflow that resets alert milestones and restores `Valid` status. |
-| Document scans sit loosely in phone galleries or desktop folders — disorganized and insecure. | Organizes documents across **7 categories**, marks **Sensitive** records with frosted privacy shields, and stores all files as **AES-256-GCM ciphertext** inside a **private Cloudflare R2 bucket**. |
-| Users often miss emails when a critical document is about to expire. | High-priority documents trigger **Email + In-App + Desktop + Mobile SMS** alerts simultaneously. |
+| Expiry dates across Passports, NIDs, Licenses, and Permits are scattered and easily forgotten. | Live expiry engine computes real-time countdowns (`Expired`, `Expiring Soon`, `Valid`) with tiered advance alerts. |
+| Late renewals lead to travel blocks, fines, and administrative delays. | Urgent **Expired Action Banner** with one-click **Renew** workflow resets alert milestones and restores `Valid` status. |
+| Sensitive scans stored in phone galleries or cloud drives lack access isolation. | Per-user `scrypt` + HMAC authentication, **Sensitive Privacy Shields**, optional **Owner Vault PIN**, and **AES-256-GCM + Cloudflare R2** encryption. |
+| Critical deadline emails are easily buried in crowded inboxes. | **High-Priority** documents escalate automatically across **In-App + Desktop Tray + Email + Mobile SMS**. |
 
 ---
 
-## 3. Key Features
+## 2. Platform Capabilities
 
-- **Expiry Dashboard (`frontend/index.html`)**
-  - Real-time KPI cards: **Total Stored**, **Expired**, **Expiring Soon**, and **Valid**.
-  - Urgent **Expired Action Banner** with direct **Renew Now** modal.
-  - **Expiry Radar** table sorted soonest-expiring first with status tabs and live search.
-  - **High-Priority Watchlist** highlighting active **Email + SMS** coverage and Category counts.
-  - Responsive Light & Dark themes (`[data-theme="dark"]`).
-
-- **Guided Document Upload (`frontend/upload.html`)**
-  - Drag-and-drop / file picker (JPG, PNG, WebP, PDF up to 10 MB) with client-side preview and magic-byte signature validation.
-  - Structured metadata captured on upload: **Reminder Needed (`Yes`/`No`)**, **Document Type**, **Sensitivity (`Sensitive` / `Non-sensitive`)**, **Category**, **Issue & Expiry Dates**, **Priority**, and **Connection / Relation Note**.
-  - Live **Smart Priority Recommendation** preview as Type and Category change.
-
-- **Secure Encrypted Gallery (`frontend/gallery.html`)**
-  - Multi-facet filtering by Status, Category, Priority, Sensitivity, and search keyword.
-  - **Sensitive Privacy Shield:** Sensitive documents display a frosted shield tile instead of raw thumbnails.
-  - **On-Demand Decrypted Viewer:** Downloads ciphertext from Cloudflare R2, decrypts in server RAM, streams with `Cache-Control: no-store`, and renders images or PDFs safely (with optional **Owner Vault PIN Lock**).
-  - Full Edit, Renew, Download Decrypted Copy, and Permanent Delete (removes encrypted blob from R2 + metadata + linked reminders).
-
-- **Smart Reminders & SMS Delivery Audit (`frontend/reminders.html`)**
-  - Priority recommendation engine mapping Document Type & Category to optimal schedules and channels.
-  - Hourly background scheduler + startup check + manual **"Run Reminder Check Now"** button.
-  - Milestone deduplication prevents duplicate alert spam while firing each countdown stage cleanly.
-  - **High-Priority SMS Audit Log** showing live gateway status or Demo Audit payload bubbles (`To: +8801...` + message text).
-
-- **Owner Profile & Vault Lock Settings (`frontend/settings.html`)**
-  - Configure Owner Name, Email, Mobile Number (for High-Priority SMS), and per-channel notification toggles.
-  - Optional **Owner Vault PIN Lock** (`scrypt` hashed with random salt + `timingSafeEqual` verification + expiring session tokens).
-  - Live `/api/health` readiness tiles + **"Send Test High-Priority Alert"** button.
-
-- **Native Windows Desktop App (`desktop/`)**
-  - Built with **Electron JS** sharing the exact same `frontend/` and `backend/` codebase.
-  - Embeds the Node.js server automatically (or connects to a remote Render URL via `DOCUALERT_REMOTE_URL`).
-  - Runs in the **Windows System Tray** when closed and polls `/api/notifications/desktop-pending` to show native OS Toast notifications.
-  - Packages into a standalone portable Windows `.exe` (`dist/DocuAlert-1.0.0-win-x64.exe`).
+- **Account Authentication & Multi-User Isolation (`frontend/login.html`)**
+  - Split-screen Swiss Vault authentication experience with Light/Dark theme persistence, `scrypt` salted password hashing, password strength meter, and HMAC-SHA256 Bearer sessions (`7-day` Remember Me / `24-hour` session).
+- **Executive Expiry Dashboard (`frontend/index.html`)**
+  - Vault Health ratio bar (`Valid` / `Expiring Soon` / `Expired`), 4 real-time KPI cards, Urgent **Expired Action Banner** with direct **Renew Now**, **Expiry Radar** (desktop table + responsive mobile cards), and High-Priority **SMS Watchlist**.
+- **Guided Encrypted Upload & 200 MB Quota (`frontend/upload.html`)**
+  - Drag-and-drop & camera upload for **JPG, PNG, WebP, and PDF up to 20 MB per file** with magic-byte signature validation.
+  - Real-time **200 MB Vault Storage Meter** (`Used` + `Free Space` bar) enforced on both client and backend (`HTTP 413 STORAGE_QUOTA_EXCEEDED`).
+  - Live **3-step progress bar**, 1-tap Document Type quick presets, **Smart Priority Recommendation** preview, and DocuAlert's custom **Branded Calendar Popover** (`1950–2050` Year jump, `+6 Mo`..`+10 Yr` validity calculator, flexible `DD/MM/YYYY` & `15 Aug 2030` parser).
+- **Secure Encrypted Gallery & Document Viewer (`frontend/gallery.html`)**
+  - Multi-facet filters, one-tap status & sensitivity toggles, **Sensitive Privacy Shields**, live Vault Storage bar, per-file size badges, and branded pagination (`6 / 9 / 18` per page).
+  - **Expandable On-Demand Viewer Modal:** Decrypts ciphertext from Cloudflare R2 in server RAM (`Cache-Control: no-store`), renders wide horizontal-fit PDFs (`#navpanes=0&view=FitH` + mobile Full Tab launch), supports 1:1 click-to-zoom on image scans, and integrates with **Owner Vault PIN Lock**.
+- **Smart Reminders & SMS Audit Log (`frontend/reminders.html`)**
+  - Priority recommendation matrix, hourly background scheduler + manual **"Run Reminder Check Now"**, milestone deduplication, mobile card views, and paginated **Email + High-Priority SMS Delivery Log**.
+- **Security Profile & Health (`frontend/settings.html`)**
+  - Manage alert Email & Mobile numbers, toggle notification channels with fintech switches, configure optional **Owner Vault PIN Lock**, inspect live `/api/health` service tiles (`AES-256`, `R2`, `Email`, `SMS`), and trigger a **Test Multi-Channel Alert**.
+- **Mobile-First Responsive Shell & Custom Branding**
+  - Unified **Swiss Vault (Deep Navy `#0f3d5e` → Vault Teal `#0f766e` → Secure Emerald `#059669`)** Light theme and **Obsidian Navy** Dark theme (`theme-init.js` zero-flash switching), mobile bottom navigation bar, and bespoke vector **DocuAlert Logo & Favicon Suite**.
 
 ---
 
-## 4. Technology Stack
+## 3. Smart Priority & Notification Matrix
 
-DocuAlert uses a single unified JavaScript stack across both Web and Desktop platforms:
-
-| Layer | Technology | Purpose |
-| --- | --- | --- |
-| **Frontend** | HTML5, CSS3, Vanilla JavaScript (ES6+) | Responsive 5-page UI with Light/Dark themes — zero external UI frameworks |
-| **Backend** | Node.js (v18/v20+) + Express.js | REST API, static asset hosting (`frontend/`), business logic, hourly scheduler |
-| **Desktop App** | Electron JS + `electron-builder` | Hardened desktop shell, Windows System Tray, OS Toast notifications, `.exe` packaging |
-| **Encryption** | AES-256-GCM (Node built-in `crypto`) | Mandatory in-memory authenticated encryption with unique 12-byte IV + 16-byte auth tag |
-| **Cloud File Storage** | Cloudflare R2 (`@aws-sdk/client-s3`) | Private S3-compatible object storage for encrypted blobs (zero local file storage) |
-| **Upload Handling** | Multer (`memoryStorage`) | Parses multipart uploads strictly in RAM with 10 MB limit + magic-byte validation |
-| **Email Alerts** | Nodemailer | Styled HTML + plain-text reminders via Gmail App Password / SMTP |
-| **SMS Alerts** | Twilio REST API / Demo Audit Mode | High-priority mobile SMS alerts with safe demo logging when carrier keys are unset |
-| **Database** | **Cloudflare D1 (Serverless SQLite)** | Persistent relational SQLite tables (`users`, `documents`, `reminders`, `notifications`, `app_settings`) via official D1 REST API, with automatic local JSON fallback |
-
----
-
-## 5. System Architecture & Encryption Pipeline
-
-```text
-Upload Pipeline:
-Client (Web / Electron)
-  ──(multipart/form-data)──► Multer memoryStorage (RAM Buffer, Magic-Byte Check)
-  ──► AES-256-GCM Encrypt (Unique 12-Byte IV + 16-Byte Auth Tag)
-  ──► Private Cloudflare R2 Bucket (vault/<docId>/<timestamp>.enc, application/octet-stream)
-  ──► Atomic Metadata Save (backend/data/documents.json + auto-synced reminders.json)
-
-View / Decrypt Pipeline:
-Authorized Owner Request (+ Optional Vault PIN / Bearer Session)
-  ──► Fetch Ciphertext Blob from Private Cloudflare R2
-  ──► AES-256-GCM Decrypt & Verify Auth Tag in RAM
-  ──► Stream Plaintext to Owner (Cache-Control: no-store, private)
-```
-
----
-
-## 6. Project Folder Structure
-
-All code lives inside a **single root folder** (`DocuAlert/`) organized cleanly into **`backend/`**, **`frontend/`**, and **`desktop/`**:
-
-```text
-DocuAlert/
-├── package.json                 # Single root manifest, npm scripts & electron-builder config
-├── server.js                    # Express entry point (API + frontend static serving + scheduler)
-├── .env.example                 # Template listing all required & optional env variables
-├── .gitignore                   # Excludes node_modules/, .env, dist/, runtime data JSON
-├── README.md                    # Full project documentation
-│
-├── backend/                     # Node.js API, Crypto, R2, Reminders & Notifications
-│   ├── config/
-│   │   └── constants.js         # Categories, document types, priority rules, smart defaults
-│   ├── middleware/
-│   │   ├── auth.js              # scrypt Owner Vault PIN hashing, sessions & requireVaultAccess
-│   │   ├── errorHandler.js      # AppError, asyncHandler, 404 & centralized JSON error handler
-│   │   └── upload.js            # Memory-only Multer + JPEG/PNG/WebP/PDF signature validator
-│   ├── routes/
-│   │   ├── documents.js         # CRUD, dashboard KPIs, decrypted file stream, renew endpoint
-│   │   ├── reminders.js         # Smart suggest, reminder CRUD, manual run-check
-│   │   ├── notifications.js     # In-app feed, mark read, Electron desktop queue, test alert
-│   │   └── user.js              # Owner profile (email, mobile), Vault PIN auth & lock
-│   ├── services/
-│   │   ├── documentService.js   # Validation, AES-256 + R2 orchestration, renewal & dashboard math
-│   │   ├── reminder.js          # Priority intelligence, deduplication & hourly scheduler
-│   │   └── notification.js      # In-App, Desktop queue, Nodemailer Email & High-Priority SMS
-│   ├── utils/
-│   │   ├── encryption.js        # AES-256-GCM encryptBuffer() & decryptBuffer()
-│   │   ├── r2.js                # Cloudflare R2 S3-compatible upload, download, delete & health
-│   │   ├── storage.js           # Serialized atomic JSON file persistence
-│   │   └── dateStatus.js        # Timezone-safe daysRemaining & Valid/Expiring Soon/Expired math
-│   └── data/                    # Runtime metadata store (gitignored JSON files)
-│
-├── frontend/                    # Vanilla HTML5, CSS3, ES6 JavaScript Web UI
-│   ├── index.html               # Expiry Dashboard (Home)
-│   ├── upload.html              # Guided Document Upload
-│   ├── gallery.html             # Secure Encrypted Gallery & Decrypted Viewer Modal
-│   ├── reminders.html           # Smart Reminders Builder & High-Priority SMS Audit Log
-│   ├── settings.html            # Owner Profile, Contacts, Vault PIN & Test Alerts
-│   ├── css/
-│   │   ├── tokens.css           # Light & Dark CSS custom property tokens
-│   │   ├── base.css             # Reset, typography & responsive sidebar/topbar shell
-│   │   └── components.css       # Cards, badges, dropzone, shields, modals, drawers, toasts
-│   └── js/
-│       ├── config.js            # Dynamic API_BASE_URL (same-origin default)
-│       ├── api.js               # Centralized REST, FormData & Blob fetch client
-│       ├── ui.js                # Theme toggle, mobile drawer, live notification bell, toasts
-│       ├── dashboard.js         # Dashboard KPIs, radar filter, quick renew & reminder check
-│       ├── upload.js            # Dropzone preview, smart priority & encrypted upload
-│       ├── gallery.js           # Filters, sensitive shields, PIN unlock & decrypted viewer
-│       ├── reminders.js         # Smart reminder builder & SMS/Email audit log
-│       └── settings.js          # Profile, Vault PIN, live health tiles & test alert
-│
-└── desktop/                     # Electron JS Windows Desktop Wrapper
-    ├── main.js                  # Embedded server launcher, System Tray & OS Toast poller
-    ├── preload.js               # Hardened contextBridge API (contextIsolation: true)
-    └── assets/
-        ├── icon.png             # 256x256 Vault Shield tray/window icon
-        └── icon.ico             # Windows executable icon
-```
-
----
-
-## 7. Smart Priority & Notification Matrix
-
-DocuAlert automatically analyzes **Document Type** and **Category** to assign smart default priority, alert milestones, and notification channels:
-
-| Priority | Typical Documents | Alert Milestones (Before Expiry) | Active Channels |
+| Priority | Typical Document Types | Alert Milestones (Before Expiry) | Active Channels |
 | --- | --- | --- | --- |
 | **High** | Passport, NID, Driving License, Trade License | `60d`, `30d`, `15d`, `7d`, `3d`, `1d`, `Expiry Day` (+ Expired) | **Email + In-App + Desktop + Mobile SMS** |
 | **Medium** | Vehicle Documents, Birth Certificate, Permits | `30d`, `14d`, `7d`, `1d`, `Expiry Day` (+ Expired) | **Email + In-App + Desktop** |
@@ -203,171 +69,217 @@ DocuAlert automatically analyzes **Document Type** and **Category** to assign sm
 
 ---
 
-## 8. REST API Reference
+## 4. Technology Stack
 
-All endpoints return consistent JSON (`{ "success": true, "data": ... }` or `{ "success": false, "error": { "code", "message" } }`), except binary decrypted streams.
-
-| Group | Method & Endpoint | Description |
+| Layer | Technology | Role |
 | --- | --- | --- |
-| **Health** | `GET /api/health` | Server readiness & boolean config flags (zero secrets exposed) |
-| **User** | `GET /api/user` | Fetch owner profile, alert contacts & Vault Lock state |
-| | `PUT /api/user` | Update name, email, mobile, notification toggles & Vault PIN |
-| | `POST /api/user/auth` | Verify Owner Vault PIN and issue temporary Bearer session token |
-| | `POST /api/user/lock` | Revoke active Vault session token |
-| **Documents** | `GET /api/documents/dashboard` | Aggregated KPIs, Expired list, Upcoming list & High-Priority Watchlist |
-| | `GET /api/documents` | List & filter documents (`?status=`, `?category=`, `?priority=`, `?sensitive=`, `?q=`) |
-| | `POST /api/documents` | Multipart upload → AES-256-GCM encrypt → Cloudflare R2 store → auto-reminder |
-| | `GET /api/documents/:id` | Single document metadata with live computed expiry status |
-| | `GET /api/documents/:id/file` | Fetch ciphertext from R2 → decrypt in RAM → stream to owner (`no-store`) |
-| | `PUT /api/documents/:id` | Update metadata and optionally replace encrypted file in R2 |
-| | `POST /api/documents/:id/renew` | Renew expired/expiring document, reset alert milestones → `Valid` |
-| | `DELETE /api/documents/:id` | Delete encrypted object from R2 + metadata + linked reminders |
-| **Reminders** | `POST /api/reminders/suggest` | Smart priority, milestone schedule & channel suggestion |
-| | `GET /api/reminders` | List active reminders with live days remaining |
-| | `POST /api/reminders` | Attach or update a smart reminder on a document |
-| | `PUT /api/reminders/:id` | Update priority, pause/resume, or reset milestones |
-| | `DELETE /api/reminders/:id` | Remove reminder from document |
-| | `POST /api/reminders/run-check` | Trigger an immediate reminder scan manually |
-| **Notifications** | `GET /api/notifications` | Fetch in-app notifications, unread count & SMS audit count |
-| | `GET /api/notifications/desktop-pending` | Atomically retrieve & mark delivered native Electron OS notifications |
-| | `PATCH /api/notifications/read-all` | Mark all notifications as read |
-| | `PATCH /api/notifications/:id/read` | Mark a single notification as read |
-| | `POST /api/notifications/test` | Send a High-Priority multi-channel test alert |
+| **Frontend** | HTML5, CSS3, Vanilla ES6+ JavaScript | Responsive 6-page Web UI with Light/Dark themes & PWA manifest — zero UI frameworks |
+| **Backend** | Node.js (`v18+`/`v20+`) + Express.js | REST API, static asset hosting, multipart streaming, hourly reminder scheduler |
+| **Database** | **Cloudflare D1 (Serverless SQLite)** | Persistent relational SQLite tables (`users`, `documents`, `reminders`, `notifications`, `app_settings`) with local JSON fallback |
+| **Cloud Storage** | Cloudflare R2 (`@aws-sdk/client-s3`) | Private S3-compatible object vault storing encrypted `.enc` blobs (`200 MB` quota / user) |
+| **Encryption** | Node `crypto` (`aes-256-gcm` & `scrypt`) | Authenticated in-memory encryption (unique 12-byte IV + 16-byte tag) & salted PIN/password hashing |
+| **Upload Engine** | Multer (`memoryStorage`) | Pure RAM buffering (`20 MB` max/file) + JPEG/PNG/WebP/PDF magic-byte verification |
+| **Alerts** | Nodemailer + Twilio / Demo Audit + Electron | Email, High-Priority Mobile SMS, In-App bell, and native Windows OS Toasts |
+| **Desktop App** | Electron JS + `electron-builder` (NSIS + Portable) | Windows Setup Wizard (`Setup.exe`), Portable `.exe`, System Tray, Cloud/Local Vault switcher |
 
 ---
 
-## 9. Quick Start — Local Setup
+## 5. System Architecture & Encryption Pipeline
 
-### Prerequisites
-- **Node.js** `v18+` or `v20+` LTS
-- A free **Cloudflare R2** private bucket & API token (for encrypted file uploads)
+```mermaid
+flowchart LR
+    A[Web UI / Electron Desktop App] -->|HTTPS Multipart <= 20 MB| B[Multer RAM Buffer + Magic-Byte Check]
+    B -->|200 MB Quota Check| C[AES-256-GCM Encrypt in RAM\nUnique 12B IV + 16B AuthTag]
+    C -->|Ciphertext Only| D[(Private Cloudflare R2 Bucket\nvault/docId/timestamp.enc)]
+    C -->|Metadata + AuthTag + IV| E[(Cloudflare D1 SQLite\n/ Local JSON Fallback)]
+    E --> F[Hourly Expiry Scheduler]
+    F --> G[In-App & Electron Tray Toasts]
+    F --> H[Email via Nodemailer]
+    F -->|High Priority| I[Mobile SMS Gateway / Audit Log]
+```
 
-### Installation & Run
+**On-Demand Decryption:** When an authenticated owner opens a document in Secure Gallery (and unlocks Vault PIN if enabled), the backend fetches ciphertext from Cloudflare R2, verifies the 16-byte auth tag and decrypts strictly in memory, and streams plaintext back with `Cache-Control: no-store, private` and `X-Content-Type-Options: nosniff`.
+
+---
+
+## 6. Project Folder Structure
+
+```text
+DocuAlert/
+├── package.json                       # Unified scripts & NSIS/Portable electron-builder config
+├── server.js                          # Express app, static hosting, D1 init & reminder scheduler
+├── .env.example                       # Environment template (copy to .env — never commit)
+│
+├── backend/
+│   ├── config/constants.js            # 20 MB file cap, 200 MB quota, categories & priority rules
+│   ├── middleware/
+│   │   ├── auth.js                    # Bearer auth guard & scrypt Vault PIN access middleware
+│   │   ├── errorHandler.js            # Structured JSON error handler & Multer limit mapping
+│   │   └── upload.js                  # memoryStorage Multer + JPEG/PNG/WebP/PDF magic bytes
+│   ├── routes/                        # auth.js, documents.js, reminders.js, notifications.js, user.js
+│   ├── services/                      # authService.js, documentService.js, reminder.js, notification.js
+│   └── utils/                         # d1.js, encryption.js, r2.js, storage.js, dateStatus.js
+│
+├── frontend/
+│   ├── index.html | login.html        # Expiry Dashboard & Split-Screen Sign In / Sign Up
+│   ├── upload.html | gallery.html     # Guided Upload (20 MB / 200 MB) & Encrypted Viewer Modal
+│   ├── reminders.html | settings.html # Smart Reminders, SMS Audit Log & Security Settings
+│   ├── favicon.ico | site.webmanifest # Root browser favicon & installable web manifest
+│   ├── assets/                        # logo.svg, favicon.svg, favicon-32/192/512.png, apple-touch-icon.png
+│   ├── css/                           # tokens.css, base.css, components.css, auth.css
+│   └── js/                            # config.js, api.js, ui.js, auth.js, dashboard.js, upload.js, gallery.js, reminders.js, settings.js, theme-init.js
+│
+└── desktop/
+    ├── main.js                        # Cloud/Local switcher, System Tray, OS Toasts & ASAR-unpacked icons
+    ├── preload.js                     # Hardened contextBridge IPC API (sandbox: true)
+    └── assets/                        # icon.png (256x256) & icon.ico (16/32/48/256px)
+```
+
+---
+
+## 7. REST API Reference
+
+All API responses use consistent JSON (`{ "success": true, "data": ... }` or `{ "success": false, "error": { "code", "message" } }`), except decrypted file binary streams.
+
+<details>
+<summary><strong>Click to expand all 28 REST endpoints across Auth, Documents, Storage, Reminders & Notifications</strong></summary>
+
+| Group | Method & Endpoint | Description |
+| --- | --- | --- |
+| **Health** | `GET /api/health` | Service readiness & configuration booleans (zero secrets leaked) |
+| **Auth** | `GET /api/auth/status` | Active auth status check |
+| | `POST /api/auth/signup` | Register a new account (`scrypt` hashed password) & issue token |
+| | `POST /api/auth/login` | Authenticate credentials & issue Bearer session token |
+| | `GET /api/auth/me` | Return current signed-in user profile |
+| | `POST /api/auth/logout` | Revoke active session token |
+| **User** | `GET /api/user` | Fetch owner profile, alert contacts & Vault PIN status |
+| | `PUT /api/user` | Update name, email, SMS mobile, channel toggles & Vault PIN |
+| | `POST /api/user/auth` | Verify Owner Vault PIN and issue temporary `X-Vault-Token` |
+| | `POST /api/user/lock` | Revoke active Vault PIN unlock token |
+| **Documents** | `GET /api/documents/dashboard` | KPIs, Expired list, Upcoming deadlines, Watchlist & Storage summary |
+| | `GET /api/documents/storage` | Current vault `usedBytes`, `freeBytes`, `maxBytes` (`200 MB`), `fileCount` |
+| | `GET /api/documents` | List & filter user documents (`status`, `category`, `priority`, `sensitive`, `q`) |
+| | `POST /api/documents` | Upload (`<= 20 MB`) → Quota check → AES-256-GCM → R2 → Auto-reminder |
+| | `GET /api/documents/:id` | Get single document metadata with live computed expiry status |
+| | `GET /api/documents/:id/file` | Fetch R2 ciphertext → decrypt in RAM → stream plaintext (`no-store`) |
+| | `PUT /api/documents/:id` | Update metadata and/or replace encrypted file in R2 |
+| | `POST /api/documents/:id/renew` | Renew document expiry, reset alert milestones & restore `Valid` status |
+| | `DELETE /api/documents/:id` | Permanently delete R2 ciphertext, metadata & linked reminders |
+| **Reminders** | `POST /api/reminders/suggest` | Compute smart priority, milestones & alert channels from type/category |
+| | `GET /api/reminders` | List reminders sorted by urgency |
+| | `POST /api/reminders` | Create or update reminder schedule for a document |
+| | `PUT /api/reminders/:id` | Toggle pause/resume, change priority, or reset sent milestones |
+| | `DELETE /api/reminders/:id` | Delete reminder rule |
+| | `POST /api/reminders/run-check` | Trigger an immediate manual expiry check scan |
+| **Notifications** | `GET /api/notifications` | Fetch notifications, unread count & SMS audit records |
+| | `GET /api/notifications/desktop-pending` | Retrieve & clear pending native Electron desktop notifications |
+| | `PATCH /api/notifications/read-all` | Mark all notifications read |
+| | `PATCH /api/notifications/:id/read` | Mark single notification read |
+| | `POST /api/notifications/test` | Send High-Priority multi-channel test alert |
+
+</details>
+
+---
+
+## 8. Quick Start — Local Setup
+
 ```bash
 # 1. Clone the repository
 git clone https://github.com/shantopaul/DocuAlert.git
 cd DocuAlert
 
-# 2. Install dependencies from the single root folder
+# 2. Install all backend & Electron dependencies
 npm install
 
-# 3. Create your local environment file
+# 3. Copy environment template & generate a 64-hex-char AES-256 key
 cp .env.example .env
-
-# 4. Generate a 256-bit (64-hex-char) AES encryption key and paste into .env
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
-# 5. Start the Web Server
+# 4. Start the web server (http://localhost:3000)
 npm start
 ```
 
-Open **http://localhost:3000** in your browser.
-
-### Available NPM Scripts
-| Command | Description |
+| NPM Script | Purpose |
 | --- | --- |
-| `npm start` | Starts the Node.js + Express backend & web frontend (`node server.js`) |
-| `npm run dev` | Starts the server with built-in Node watch mode (`node --watch server.js`) |
-| `npm run desktop` | Launches the Electron JS desktop app (`electron desktop/main.js`) |
-| `npm run electron` | Alias for `npm run desktop` |
-| `npm run build:win` | Builds the standalone portable Windows `.exe` into `dist/` |
+| `npm start` | Runs Node.js + Express backend & web UI (`node server.js`) |
+| `npm run dev` | Runs server with file watch mode (`node --watch server.js`) |
+| `npm run desktop` | Launches the Electron desktop app locally (`electron desktop/main.js`) |
+| `npm run build:win` | Builds both the **NSIS Setup Installer** and **Portable `.exe`** into `dist/` |
 
----
-
-## 10. Environment Variables (`.env`)
-
-Copy `.env.example` to `.env` (never commit `.env` to Git):
+<details>
+<summary><strong>Environment Variables Reference (<code>.env</code>)</strong></summary>
 
 | Variable | Required | Description |
 | --- | --- | --- |
 | `PORT` | Auto on Render | HTTP port (`process.env.PORT \|\| 3000`) |
-| `NODE_ENV` | Recommended | `development` or `production` (fails fast if `ENCRYPTION_KEY` is missing in production) |
+| `NODE_ENV` | Recommended | `development` or `production` (fails fast in production without `ENCRYPTION_KEY`) |
 | `ENCRYPTION_KEY` | **Yes** | 64-character hex string (32 bytes) for AES-256-GCM. **Never change after uploading files.** |
-| `R2_ACCOUNT_ID` | **Yes** | Cloudflare Account ID for the R2 S3 endpoint |
+| `R2_ACCOUNT_ID` | **Yes** | Cloudflare Account ID for R2 S3 endpoint |
 | `R2_ACCESS_KEY_ID` | **Yes** | Cloudflare R2 API Token Access Key ID |
 | `R2_SECRET_ACCESS_KEY` | **Yes** | Cloudflare R2 API Token Secret Access Key |
 | `R2_BUCKET_NAME` | **Yes** | Private Cloudflare R2 bucket name (e.g., `docualert-vault`) |
-| `D1_DATABASE_ID` | Recommended | Cloudflare D1 SQLite database UUID (`docualert-db`) for persistent cloud SQLite |
-| `CLOUDFLARE_API_TOKEN` | Recommended | Cloudflare API Token with `Account → D1 → Edit` permission |
-| `EMAIL_USER` | Optional | Gmail address for Email expiry reminders |
-| `EMAIL_PASS` | Optional | 16-character Gmail **App Password** (requires 2-Step Verification) |
-| `SMS_PROVIDER` | Optional | `demo` (default safe audit log) or `twilio` |
-| `SMS_API_KEY` | Optional | Twilio Auth Token / SMS provider API key |
-| `SMS_ACCOUNT_SID` | Optional | Twilio Account SID (when `SMS_PROVIDER=twilio`) |
-| `SMS_FROM_NUMBER` | Optional | Verified Twilio sender phone number |
-| `CORS_ORIGIN` | Optional | Allowed frontend origin(s) if hosting frontend & backend on separate domains |
-| `DOCUALERT_REMOTE_URL` | Optional (Desktop) | Point the Electron desktop app to your live Render URL instead of the embedded local server |
+| `D1_DATABASE_ID` | Recommended | Cloudflare D1 SQLite database UUID (`docualert-db`) |
+| `CLOUDFLARE_API_TOKEN` | Recommended | Cloudflare API token with `Account → D1 → Edit` |
+| `EMAIL_USER` / `EMAIL_PASS` | Optional | Gmail address + 16-character App Password for Email reminders |
+| `SMS_PROVIDER` | Optional | `demo` (audit log default) or `twilio` |
+| `SMS_API_KEY` / `SMS_ACCOUNT_SID` / `SMS_FROM_NUMBER` | Optional | Twilio credentials for live SMS dispatch |
+| `CORS_ORIGIN` | Optional | Allowed frontend origin(s) when separated |
+| `DOCUALERT_REMOTE_URL` | Optional (Desktop) | Override remote server URL in Electron desktop app |
+
+</details>
 
 ---
 
-## 11. Running & Building the Desktop App (Electron JS)
+## 9. Windows Desktop App & Real Setup Installer
 
 ```bash
-# Run the Electron desktop app locally
+# Run in desktop development mode
 npm run desktop
 
-# Package a standalone Windows x64 portable executable
+# Build real Windows Setup Installer + Portable binary
 npm run build:win
 ```
 
-Build output:
-```text
-dist/DocuAlert-1.0.0-win-x64.exe
-```
+Generated installers in `dist/`:
+- **Real Windows Installer (`NSIS`):** `dist/DocuAlert-Setup-1.0.0-win-x64.exe` — full install wizard (`per-user`, custom folder selection, Desktop & Start Menu shortcuts, Windows uninstaller, and branded `icon.ico`).
+- **Portable Executable:** `dist/DocuAlert-Portable-1.0.0-win-x64.exe` — single zero-install executable.
 
-- When closed, DocuAlert minimizes to the **Windows System Tray** so background expiry polling continues delivering native OS Toast notifications.
-- When packaged, metadata is stored safely in `%APPDATA%\DocuAlert\data` and optional desktop `.env` credentials can be placed in `%APPDATA%\DocuAlert\.env`.
-- Share the `.exe` via **GitHub Releases** or **Google Drive**.
-
----
-
-## 12. Live Web Deployment on Render
-
-DocuAlert is structured for one-service live deployment on **Render (Free Plan)**:
-
-1. Push your branch/code to GitHub (`main`).
-2. Go to [render.com](https://render.com) → **New → Web Service** → connect `shantopaul/DocuAlert`.
-3. Configure service settings:
-   - **Name:** `docualert`
-   - **Region:** `Singapore`
-   - **Runtime:** `Node`
-   - **Build Command:** `npm install`
-   - **Start Command:** `npm start`
-   - **Instance Type:** `Free`
-4. Add Environment Variables under **Environment**:
-   - `NODE_ENV=production`
-   - `ENCRYPTION_KEY=<your-64-char-hex-key>`
-   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`
-   - *(Optional)* `EMAIL_USER`, `EMAIL_PASS`, `SMS_PROVIDER`, `SMS_API_KEY`, `SMS_ACCOUNT_SID`, `SMS_FROM_NUMBER`
-5. Click **Create Web Service** → Render builds and serves both the UI and API at `https://docualert.onrender.com`.
-
-> **Note on Render Free Tier:** Free instances sleep after 15 minutes of inactivity (first request takes ~30–50 seconds to wake). Encrypted files remain completely safe across restarts because they are stored in **Cloudflare R2**.
+**Desktop Capabilities:**
+- Automatically connects installed builds to the **Live Cloud Vault** (`https://docualert-7eym.onrender.com`) if no local `.env` is present, with a **System Tray → Vault Connection Mode** switcher (`Live Cloud Vault` vs `Local Embedded Server`).
+- Minimizes cleanly to the **Windows System Tray**, syncing authenticated session tokens so background expiry scans raise native Windows Toast notifications.
 
 ---
 
-## 13. Security Architecture Summary
+## 10. Live Web Deployment (Render)
 
-- **Mandatory AES-256-GCM Encryption:** Authenticated encryption prevents both unauthorized reading and ciphertext tampering (`DECRYPTION_FAILED` on any modified byte).
-- **Zero Local File Storage:** Multer operates exclusively in `memoryStorage()`; raw scans never write to disk.
-- **Private Cloudflare R2 Bucket:** Opaque object keys (`vault/<docId>/<timestamp>.enc`) uploaded as `application/octet-stream` with zero public URL access.
-- **Owner Vault PIN Lock:** Optional PIN hashed with `crypto.scryptSync` + random 16-byte salt and verified using `crypto.timingSafeEqual`.
-- **Hardened Electron Renderer:** `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, minimal `contextBridge` API.
-- **XSS & Secret Hygiene:** Strict HTML escaping on all dynamic UI content, `Cache-Control: no-store` on decrypted file streams, and zero secrets ever returned by `/api/health` or error payloads.
+Deployed live at **[https://docualert-7eym.onrender.com](https://docualert-7eym.onrender.com)** (Singapore region, Node runtime, `npm install --omit=dev` build, `npm start` command) backed by **Cloudflare R2** encrypted object storage and **Cloudflare D1** serverless SQLite.
 
 ---
 
-## 14. Project Documentation Suite
+## 11. Security Architecture Summary
 
-| Document | Description |
+- **AES-256-GCM Authenticated Encryption:** Every document upload gets a unique random 12-byte IV and 16-byte auth tag; 1-byte ciphertext or tag modification fails decryption (`DECRYPTION_FAILED`).
+- **Zero Local Disk Footprint:** Multipart uploads use `multer.memoryStorage()` strictly in RAM with magic-byte validation (`FF D8 FF`, PNG header, `RIFF...WEBP`, `%PDF-`).
+- **Cryptographic Identity & Vault Lock:** Passwords & optional Owner Vault PINs use `crypto.scryptSync` + per-record salt + `crypto.timingSafeEqual`; per-user queries enforce strict `userId` ownership isolation.
+- **Hardened Electron Security:** `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, minimal `contextBridge` API, and `no-store` decrypted streams.
+
+---
+
+## 12. Project Documentation Suite
+
+| Document | Purpose |
 | --- | --- |
-| [`PRD.md`](./PRD.md) | Complete Project Requirement Document (personas, features, data schema, flows, acceptance criteria) |
-| [`Architecture.md`](./Architecture.md) | System diagrams, folder structure, REST API contract & AES-256 + R2 architecture |
-| [`Rules.md`](./Rules.md) | Engineering standards, approved packages, security rules, error handling & AI boundaries |
-| [`Phases.md`](./Phases.md) | 8-phase incremental development & verification roadmap |
-| [`Design.md`](./Design.md) | "Vault Trust & Expiry Clarity" CSS design system, Light/Dark themes & typography |
-| [`Memory.md`](./Memory.md) | Living progress log, completed phases & verification history |
+| [`PRD.md`](./PRD.md) | Product requirements, user personas, workflows & acceptance criteria |
+| [`Architecture.md`](./Architecture.md) | End-to-end architecture, data flows & security boundaries |
+| [`Rules.md`](./Rules.md) | Strict engineering standards, stack constraints & security rules |
+| [`Phases.md`](./Phases.md) | 8-phase build & verification roadmap |
+| [`Design.md`](./Design.md) | Swiss Vault design tokens, Light/Dark color architecture & typography |
+| [`Memory.md`](./Memory.md) | Chronological development & verification log |
 
 ---
 
-**Author:** Shanto Paul  
-**Repository:** https://github.com/shantopaul/DocuAlert
+<div align="center">
+
+Built by **Shanto Paul** · **[GitHub Repository](https://github.com/shantopaul/DocuAlert)**
+
+</div>
