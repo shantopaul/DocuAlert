@@ -151,12 +151,20 @@ button {
   width: 38px;
   height: 38px;
   border-radius: var(--radius-md);
-  background: var(--brand-gradient);
+  background: transparent;
   color: #ffffff;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  overflow: hidden;
   box-shadow: 0 4px 12px rgba(15, 61, 94, 0.28);
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
 }
 
 .brand-text {

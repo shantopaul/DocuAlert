@@ -29,6 +29,9 @@
     "extraMetadata": {
       "main": "desktop/main.js"
     },
+    "asarUnpack": [
+      "desktop/assets/**"
+    ],
     "directories": {
       "output": "dist"
     },
@@ -46,6 +49,12 @@
       "icon": "desktop/assets/icon.ico",
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "portable",
           "arch": [
             "x64"
@@ -53,8 +62,21 @@
         }
       ]
     },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DocuAlert",
+      "installerIcon": "desktop/assets/icon.ico",
+      "uninstallerIcon": "desktop/assets/icon.ico",
+      "installerHeaderIcon": "desktop/assets/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "${productName}-Setup-${version}-win-${arch}.${ext}"
+    },
     "portable": {
-      "artifactName": "${productName}-${version}-win-x64.exe"
+      "artifactName": "${productName}-Portable-${version}-win-${arch}.${ext}"
     }
   },
   "dependencies": {

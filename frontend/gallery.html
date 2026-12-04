@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DocuAlert — Secure Encrypted Gallery</title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png" />
+    <link rel="alternate icon" href="favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+    <link rel="manifest" href="site.webmanifest" />
+    <meta name="theme-color" content="#0f3d5e" />
     <script src="js/theme-init.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,10 +28,7 @@
       <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
         <a href="index.html" class="sidebar-brand">
           <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="M9 12l2 2 4-4" />
-            </svg>
+            <img src="assets/logo.svg" alt="" width="38" height="38" class="brand-logo-img" />
           </div>
           <div class="brand-text">
             <span class="brand-name">DocuAlert</span>
@@ -129,11 +132,62 @@
               </svg>
             </button>
 
-            <a href="upload.html" class="btn btn-primary">+ Upload Document</a>
+            <a href="upload.html" class="btn btn-primary topbar-hide-mobile">+ Upload Document</a>
           </div>
         </header>
 
         <main class="page-content">
+          <!-- Branded Vault Hero -->
+          <section class="dashboard-hero gallery-hero" aria-label="Encrypted Vault Overview">
+            <div class="dashboard-hero-top">
+              <div class="dashboard-hero-copy">
+                <span class="dashboard-hero-kicker">
+                  <span class="dashboard-hero-kicker-dot" aria-hidden="true"></span>
+                  AES-256-GCM Ciphertext • Private Cloudflare R2
+                </span>
+                <h2 class="dashboard-hero-title">Private Encrypted Vault</h2>
+                <p class="dashboard-hero-sub">
+                  Sensitive identity records remain masked behind a privacy shield until you explicitly decrypt them on demand.
+                </p>
+              </div>
+              <div class="dashboard-hero-actions">
+                <button type="button" class="btn btn-hero-ghost" id="hero-sensitive-toggle-btn" aria-pressed="false">
+                  Sensitive Only
+                </button>
+                <a href="upload.html" class="btn btn-hero-primary">+ Upload Document</a>
+              </div>
+            </div>
+
+            <div class="gallery-hero-stats" aria-label="Vault document counts">
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">In Vault</span>
+                <span class="gallery-stat-value" id="gallery-stat-total">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Sensitive</span>
+                <span class="gallery-stat-value" id="gallery-stat-sensitive">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Expiring Soon</span>
+                <span class="gallery-stat-value" id="gallery-stat-soon">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Expired</span>
+                <span class="gallery-stat-value" id="gallery-stat-expired">—</span>
+              </div>
+            </div>
+
+            <div class="hero-storage-strip" aria-label="Vault storage usage and free space">
+              <div class="hero-storage-meta">
+                <span>Vault Storage Used: <strong class="mono" id="gallery-storage-used-text">—</strong> / 200 MB (<span class="mono" id="gallery-storage-pct">0%</span>)</span>
+                <span class="hero-storage-free">Free Space: <span class="mono" id="gallery-storage-free-text">—</span></span>
+              </div>
+              <div class="hero-storage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="200" aria-valuenow="0" id="gallery-storage-progressbar">
+                <div class="hero-storage-fill" id="gallery-storage-fill"></div>
+              </div>
+            </div>
+          </section>
+
           <!-- Multi-Facet Filter Bar -->
           <section class="filter-bar" aria-label="Filter encrypted gallery">
             <input
@@ -172,48 +226,67 @@
             </select>
           </section>
 
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-            <span class="panel-subtitle" id="gallery-result-count">Loading encrypted vault...</span>
-            <button type="button" class="btn btn-ghost btn-sm" id="reset-filters-btn">Reset Filters</button>
+          <div class="gallery-toolbar">
+            <div class="gallery-status-pills" id="gallery-status-pills" role="group" aria-label="Quick expiry status filter">
+              <button type="button" class="gallery-status-pill is-active" data-status-pill="All" aria-pressed="true">All</button>
+              <button type="button" class="gallery-status-pill" data-status-pill="Expiring Soon" aria-pressed="false">Expiring Soon</button>
+              <button type="button" class="gallery-status-pill" data-status-pill="Expired" aria-pressed="false">Expired</button>
+              <button type="button" class="gallery-status-pill" data-status-pill="Valid" aria-pressed="false">Valid</button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="panel-subtitle" id="gallery-result-count">Loading encrypted vault...</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="reset-filters-btn">Reset Filters</button>
+            </div>
           </div>
 
           <!-- Encrypted Gallery Grid -->
           <section class="gallery-grid" id="gallery-grid" aria-live="polite"></section>
+          <div class="pagination-bar" id="gallery-pagination-bar" hidden></div>
         </main>
       </div>
     </div>
 
     <!-- Decrypted Document Viewer Modal -->
     <div class="modal-backdrop" id="viewer-modal" hidden role="dialog" aria-modal="true" aria-labelledby="viewer-title">
-      <div class="modal modal--lg">
+      <div class="modal modal--lg modal--viewer" id="viewer-modal-dialog">
         <div class="modal-header">
-          <div>
+          <div style="min-width: 0;">
             <h2 id="viewer-title">Document Preview</h2>
             <p class="panel-subtitle" id="viewer-subtitle">Decrypted on demand from Cloudflare R2 via AES-256-GCM</p>
+            <div class="viewer-badges-row" id="viewer-badges"></div>
           </div>
-          <button type="button" class="icon-btn" data-close-modal aria-label="Close viewer">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
+          <div class="viewer-header-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="viewer-expand-btn" aria-pressed="false">
+              Expand View
+            </button>
+            <button type="button" class="icon-btn" data-close-modal aria-label="Close viewer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         <div class="modal-body">
           <div class="viewer-stage" id="viewer-stage">
             <p class="panel-subtitle">Decrypting file from Cloudflare R2...</p>
           </div>
+          <div class="viewer-pdf-bar" id="viewer-pdf-bar" hidden>
+            <span>PDF decrypted in memory. Open in a full browser tab if your device clips inline PDF scrolling.</span>
+            <a id="viewer-open-tab-link" class="btn btn-secondary btn-sm" target="_blank" rel="noopener">Open Full Tab</a>
+          </div>
           <div class="viewer-meta-grid" id="viewer-meta-grid"></div>
         </div>
 
-        <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
-          <div class="badge-row">
+        <div class="modal-footer viewer-footer">
+          <div class="viewer-footer-group">
             <button type="button" class="btn btn-danger btn-sm" id="viewer-delete-btn">Delete</button>
             <button type="button" class="btn btn-secondary btn-sm" id="viewer-edit-btn">Edit Metadata</button>
-            <button type="button" class="btn btn-primary btn-sm" id="viewer-renew-btn">Renew</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="viewer-renew-btn">Renew</button>
           </div>
-          <div class="badge-row">
-            <a id="viewer-download-link" class="btn btn-secondary btn-sm" download hidden>Download Decrypted</a>
+          <div class="viewer-footer-group">
+            <a id="viewer-download-link" class="btn btn-vault-submit btn-sm" download hidden>Download Decrypted</a>
             <button type="button" class="btn btn-secondary btn-sm" data-close-modal>Close</button>
           </div>
         </div>

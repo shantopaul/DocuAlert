@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DocuAlert — Smart Reminders &amp; SMS Audit</title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png" />
+    <link rel="alternate icon" href="favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+    <link rel="manifest" href="site.webmanifest" />
+    <meta name="theme-color" content="#0f3d5e" />
     <script src="js/theme-init.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,10 +28,7 @@
       <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
         <a href="index.html" class="sidebar-brand">
           <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="M9 12l2 2 4-4" />
-            </svg>
+            <img src="assets/logo.svg" alt="" width="38" height="38" class="brand-logo-img" />
           </div>
           <div class="brand-text">
             <span class="brand-name">DocuAlert</span>
@@ -102,10 +105,6 @@
           </div>
 
           <div class="topbar-actions">
-            <button type="button" class="btn btn-primary btn-sm" id="reminders-run-check-btn">
-              Run Reminder Check Now
-            </button>
-
             <div class="notif-wrapper">
               <button type="button" class="icon-btn" id="notif-bell-btn" aria-label="Notifications" aria-expanded="false" aria-controls="notif-drawer">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -132,22 +131,75 @@
                 <path d="M6.34 17.66l-1.41 1.41" /><path d="M19.07 4.93l-1.41 1.41" />
               </svg>
             </button>
+
+            <a href="upload.html" class="btn btn-primary topbar-hide-mobile">+ Upload Document</a>
           </div>
         </header>
 
         <main class="page-content">
+          <!-- Branded Reminders Hero -->
+          <section class="dashboard-hero reminders-hero" aria-label="Reminder engine overview">
+            <div class="dashboard-hero-top">
+              <div class="dashboard-hero-copy">
+                <span class="dashboard-hero-kicker">
+                  <span class="dashboard-hero-kicker-dot" aria-hidden="true"></span>
+                  Hourly Scheduler • Multi-Channel Alert Engine
+                </span>
+                <h2 class="dashboard-hero-title">Expiry Alert Command Center</h2>
+                <p class="dashboard-hero-sub">
+                  Manage priority-driven expiry schedules across In-App, Desktop, Email, and Supervisor-requested High-Priority SMS.
+                </p>
+              </div>
+              <div class="dashboard-hero-actions">
+                <button type="button" class="btn btn-hero-primary" id="reminders-run-check-btn">
+                  Run Reminder Check Now
+                </button>
+                <a href="settings.html" class="btn btn-hero-ghost">Alert Settings</a>
+              </div>
+            </div>
+
+            <div class="gallery-hero-stats" aria-label="Reminder engine summary metrics">
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Active Alerts</span>
+                <span class="gallery-stat-value" id="rem-stat-active">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">High (SMS)</span>
+                <span class="gallery-stat-value" id="rem-stat-high">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Paused</span>
+                <span class="gallery-stat-value" id="rem-stat-paused">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Audit Logs</span>
+                <span class="gallery-stat-value" id="rem-stat-logs">—</span>
+              </div>
+            </div>
+          </section>
+
           <section class="dashboard-split">
-            <!-- Left: Active Reminders Table -->
+            <!-- Left: Active Reminders Table & Mobile Cards -->
             <div class="panel">
               <div class="panel-header">
                 <div class="panel-title-group">
-                  <h2>Scheduled Reminders</h2>
-                  <span class="panel-subtitle">Automatic hourly checks + instant manual trigger</span>
+                  <div class="panel-title-row">
+                    <span class="reminder-panel-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                      </svg>
+                    </span>
+                    <div>
+                      <h2>Scheduled Reminders</h2>
+                      <span class="panel-subtitle">Automatic hourly checks + instant manual trigger</span>
+                    </div>
+                  </div>
                 </div>
                 <span class="badge badge-neutral" id="reminders-count-badge">0 Active</span>
               </div>
               <div class="panel-body panel-body--flush">
-                <div class="table-wrap">
+                <div class="table-wrap" id="reminders-table-wrap">
                   <table class="data-table">
                     <thead>
                       <tr>
@@ -167,6 +219,8 @@
                     </tbody>
                   </table>
                 </div>
+                <div class="reminders-mobile-list" id="reminders-mobile-list"></div>
+                <div class="pagination-bar pagination-bar--flush" id="reminders-pagination-bar" hidden></div>
               </div>
             </div>
 
@@ -174,8 +228,19 @@
             <div class="panel">
               <div class="panel-header">
                 <div class="panel-title-group">
-                  <h2>Smart Add Reminder</h2>
-                  <span class="panel-subtitle">Auto-detects priority &amp; SMS/Email channels from document type</span>
+                  <div class="panel-title-row">
+                    <span class="reminder-panel-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="12" y1="8" x2="12" y2="16" />
+                        <line x1="8" y1="12" x2="16" y2="12" />
+                      </svg>
+                    </span>
+                    <div>
+                      <h2>Smart Add Reminder</h2>
+                      <span class="panel-subtitle">Auto-detects priority &amp; SMS/Email channels from document type</span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div class="panel-body">
@@ -189,10 +254,16 @@
 
                   <div class="smart-box" id="rem-smart-box" hidden>
                     <div class="smart-box-header">
-                      <strong>Smart Suggestion</strong>
+                      <strong class="smart-box-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
+                        </svg>
+                        Smart Suggestion
+                      </strong>
                       <span id="rem-smart-badge"></span>
                     </div>
                     <p class="smart-box-reason" id="rem-smart-reason"></p>
+                    <div class="smart-milestones-row" id="rem-smart-milestones"></div>
                     <div class="badge-row" id="rem-smart-channels"></div>
                   </div>
 
@@ -205,7 +276,7 @@
                     </select>
                   </div>
 
-                  <button type="submit" class="btn btn-primary" id="rem-submit-btn">
+                  <button type="submit" class="btn btn-vault-submit" id="rem-submit-btn">
                     Save Smart Reminder
                   </button>
                 </form>
@@ -220,7 +291,7 @@
                 <h2>Notification &amp; High-Priority SMS Delivery Log</h2>
                 <span class="panel-subtitle">Tracks In-App, Email, Desktop, and Supervisor-requested High-Priority SMS triggers</span>
               </div>
-              <div class="badge-row">
+              <div class="audit-filter-group">
                 <button type="button" class="btn btn-primary btn-sm" data-audit-filter="All">All Alerts</button>
                 <button type="button" class="btn btn-secondary btn-sm" data-audit-filter="High">High-Priority SMS</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="audit-mark-all-btn">Mark All Read</button>
@@ -232,6 +303,7 @@
                   <p>Loading notification history...</p>
                 </div>
               </div>
+              <div class="pagination-bar" id="audit-pagination-bar" hidden></div>
             </div>
           </section>
         </main>

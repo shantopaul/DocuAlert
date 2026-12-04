@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="DocuAlert Logo">
+  <defs>
+    <linearGradient id="da-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#092238" />
+      <stop offset="52%" stop-color="#0f5f6b" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <linearGradient id="da-shield" x1="30" y1="28" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+  </defs>
+
+  <!-- Brand Rounded Vault Squircle -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#da-bg)" />
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5" />
+
+  <!-- Encrypted Document Page with Folded Dog-Ear -->
+  <path d="M16 14.5C16 12.843 17.343 11.5 19 11.5H33.5L43 21V46.5C43 48.157 41.657 49.5 40 49.5H19C17.343 49.5 16 48.157 16 46.5V14.5Z" fill="#ffffff" />
+  <path d="M33.5 11.5L43 21H36C34.619 21 33.5 19.881 33.5 18.5V11.5Z" fill="#bae6fd" />
+
+  <!-- Document Lines -->
+  <rect x="21" y="24" width="13" height="3.2" rx="1.6" fill="#0f3d5e" fill-opacity="0.82" />
+  <rect x="21" y="30.5" width="16" height="3.2" rx="1.6" fill="#0f766e" fill-opacity="0.48" />
+  <rect x="21" y="37" width="9.5" height="3.2" rx="1.6" fill="#0f766e" fill-opacity="0.48" />
+
+  <!-- Intersecting Security & Expiry Shield Badge -->
+  <path d="M41.5 27.5L51.5 31.3V39.2C51.5 45.7 47.1 50.8 41.5 53C35.9 50.8 31.5 45.7 31.5 39.2V31.3L41.5 27.5Z" fill="url(#da-shield)" stroke="#092238" stroke-width="2.6" stroke-linejoin="round" />
+
+  <!-- Verified Alert Checkmark -->
+  <path d="M37.2 40.1L40.3 43.2L46.4 36.8" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

@@ -289,6 +289,7 @@
 
     // Documents
     getDashboard: () => requestJson('/api/documents/dashboard'),
+    getStorageSummary: () => requestJson('/api/documents/storage'),
     listDocuments: (filters) =>
       requestJson('/api/documents', { query: filters }),
     getDocument: (id) =>

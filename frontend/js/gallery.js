@@ -11,11 +11,107 @@
 
   const state = {
     documents: [],
+    vaultTotals: null,
     activeDoc: null,
     pendingDeleteId: null,
     pendingUnlockDocId: null,
     activeBlobUrl: null,
+    page: 1,
+    pageSize: 9,
   };
+
+  function getStatusCardClass(status) {
+    if (status === 'Expired') return 'doc-card--expired';
+    if (status === 'Expiring Soon') return 'doc-card--soon';
+    return 'doc-card--valid';
+  }
+
+  function updateGalleryHeroStats(docs, filters) {
+    const isUnfiltered =
+      !filters.q &&
+      filters.status === 'All' &&
+      filters.category === 'All' &&
+      filters.priority === 'All' &&
+      filters.sensitive === 'All';
+
+    if (isUnfiltered || !state.vaultTotals) {
+      state.vaultTotals = {
+        total: docs.length,
+        sensitive: docs.filter((d) => d.isSensitive).length,
+        soon: docs.filter((d) => d.status === 'Expiring Soon').length,
+        expired: docs.filter((d) => d.status === 'Expired').length,
+      };
+    }
+
+    const stats = state.vaultTotals;
+    const totalEl = document.getElementById('gallery-stat-total');
+    const sensEl = document.getElementById('gallery-stat-sensitive');
+    const soonEl = document.getElementById('gallery-stat-soon');
+    const expEl = document.getElementById('gallery-stat-expired');
+    if (totalEl) totalEl.textContent = String(stats.total);
+    if (sensEl) sensEl.textContent = String(stats.sensitive);
+    if (soonEl) soonEl.textContent = String(stats.soon);
+    if (expEl) expEl.textContent = String(stats.expired);
+  }
+
+  async function refreshGalleryStorageMeter() {
+    const usedEl = document.getElementById('gallery-storage-used-text');
+    const freeEl = document.getElementById('gallery-storage-free-text');
+    const pctEl = document.getElementById('gallery-storage-pct');
+    const fillEl = document.getElementById('gallery-storage-fill');
+    const barEl = document.getElementById('gallery-storage-progressbar');
+    if (!usedEl) return;
+
+    const maxBytes = 200 * 1024 * 1024;
+    let s = null;
+    try {
+      if (API.getStorageSummary) {
+        s = await API.getStorageSummary();
+      }
+    } catch (_) {
+      s = null;
+    }
+
+    if (!s) {
+      try {
+        const allDocs = (await API.listDocuments()) || state.documents || [];
+        const usedBytes = allDocs.reduce((sum, d) => sum + Math.max(0, Number(d.fileSize) || 0), 0);
+        const freeBytes = Math.max(0, maxBytes - usedBytes);
+        const usedPercent = Math.min(100, Number(((usedBytes / maxBytes) * 100).toFixed(1)));
+        s = { usedBytes, maxBytes, freeBytes, usedPercent };
+      } catch (_) {
+        return;
+      }
+    }
+
+    const pct = Math.max(0, Math.min(100, Number(s.usedPercent) || 0));
+    usedEl.textContent = UI.formatBytes(s.usedBytes);
+    if (freeEl) freeEl.textContent = `${UI.formatBytes(s.freeBytes)} available`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (barEl) barEl.setAttribute('aria-valuenow', String(Math.round((s.usedBytes || 0) / (1024 * 1024))));
+    if (fillEl) {
+      fillEl.style.width = `${pct}%`;
+      fillEl.classList.toggle('vault-storage-fill--warn', pct >= 75 && pct < 90);
+      fillEl.classList.toggle('vault-storage-fill--danger', pct >= 90);
+    }
+  }
+
+  function syncGalleryFilterControls() {
+    const statusVal = document.getElementById('filter-status')?.value || 'All';
+    document.querySelectorAll('#gallery-status-pills .gallery-status-pill').forEach((pill) => {
+      const active = pill.getAttribute('data-status-pill') === statusVal;
+      pill.classList.toggle('is-active', active);
+      pill.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    const sensVal = document.getElementById('filter-sensitive')?.value || 'All';
+    const sensBtn = document.getElementById('hero-sensitive-toggle-btn');
+    if (sensBtn) {
+      const onlySensitive = sensVal === 'true';
+      sensBtn.setAttribute('aria-pressed', onlySensitive ? 'true' : 'false');
+      sensBtn.textContent = onlySensitive ? 'Showing Sensitive Only' : 'Sensitive Only';
+    }
+  }
 
   function getTodayIso() {
     const d = new Date();
@@ -32,11 +128,16 @@
   function renderGallery() {
     const grid = document.getElementById('gallery-grid');
     const countEl = document.getElementById('gallery-result-count');
+    const paginationEl = document.getElementById('gallery-pagination-bar');
     const docs = state.documents;
 
     countEl.textContent = `${docs.length} encrypted document${docs.length === 1 ? '' : 's'} in vault`;
 
     if (docs.length === 0) {
+      if (paginationEl) {
+        paginationEl.hidden = true;
+        paginationEl.innerHTML = '';
+      }
       grid.innerHTML = `
         <div class="panel" style="grid-column: 1 / -1;">
           <div class="empty-state">
@@ -55,16 +156,20 @@
       return;
     }
 
-    grid.innerHTML = docs
+    const meta = UI.paginate(docs, state.page, state.pageSize);
+    state.page = meta.page;
+
+    grid.innerHTML = meta.slice
       .map((doc) => {
         const sensitiveCls = doc.isSensitive ? 'doc-card-thumb--sensitive' : '';
         const shieldCaption = doc.isSensitive
           ? 'Sensitive • AES-256 Masked • Click to Decrypt'
           : 'AES-256 Encrypted in R2 • Click to Decrypt';
         const countdown = UI.formatCountdown(doc.daysRemaining, doc.status);
+        const cardStatusCls = getStatusCardClass(doc.status);
 
         return `
-          <article class="doc-card">
+          <article class="doc-card ${cardStatusCls}">
             <div class="doc-card-thumb ${sensitiveCls}" data-open-viewer="${UI.escapeHtml(doc.id)}" role="button" tabindex="0">
               <div class="doc-card-shield" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -92,6 +197,7 @@
                 ${UI.renderPriorityBadge(doc.priority)}
                 <span class="badge badge-neutral mono">${UI.escapeHtml(doc.expiryDate || 'No Expiry')}</span>
                 <span class="badge badge-neutral mono">${UI.escapeHtml(countdown)}</span>
+                ${doc.fileSize ? `<span class="badge badge-neutral mono">${UI.escapeHtml(UI.formatBytes(doc.fileSize))}</span>` : ''}
               </div>
               ${
                 doc.connectionNote
@@ -101,7 +207,7 @@
             </div>
 
             <div class="doc-card-footer">
-              <button type="button" class="btn btn-primary btn-sm" data-open-viewer="${UI.escapeHtml(doc.id)}">
+              <button type="button" class="btn doc-card-decrypt-btn btn-sm" data-open-viewer="${UI.escapeHtml(doc.id)}">
                 Decrypt &amp; View
               </button>
               <div class="badge-row">
@@ -113,6 +219,22 @@
         `;
       })
       .join('');
+
+    UI.renderPagination(paginationEl, meta, {
+      alwaysShow: true,
+      itemLabel: 'documents',
+      pageSizeOptions: [6, 9, 18],
+      onPageChange: (nextPage) => {
+        state.page = nextPage;
+        renderGallery();
+        grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      },
+      onPageSizeChange: (nextSize) => {
+        state.pageSize = nextSize;
+        state.page = 1;
+        renderGallery();
+      },
+    });
   }
 
   async function loadGallery() {
@@ -124,24 +246,44 @@
       sensitive: document.getElementById('filter-sensitive').value,
     };
 
+    syncGalleryFilterControls();
+
     try {
       state.documents = (await API.listDocuments(filters)) || [];
+      updateGalleryHeroStats(state.documents, filters);
       renderGallery();
+      refreshGalleryStorageMeter();
     } catch (err) {
       UI.showToast(err.message || 'Failed to load secure gallery.', 'error');
     }
   }
 
   function renderViewerMetadata(doc) {
+    const badgesEl = document.getElementById('viewer-badges');
+    if (badgesEl) {
+      badgesEl.innerHTML = [
+        UI.renderStatusBadge(doc.status),
+        UI.renderPriorityBadge(doc.priority),
+        doc.isSensitive
+          ? '<span class="badge badge-sensitive">Sensitive Shield</span>'
+          : '<span class="badge badge-neutral">Standard Vault</span>',
+      ].join('');
+    }
+
+    const countdown = UI.formatCountdown(doc.daysRemaining, doc.status);
     const metaGrid = document.getElementById('viewer-meta-grid');
     metaGrid.innerHTML = `
       <div><span>Document Type</span><strong>${UI.escapeHtml(doc.documentType)}</strong></div>
       <div><span>Category</span><strong>${UI.escapeHtml(doc.category)}</strong></div>
-      <div><span>Priority</span><strong>${UI.escapeHtml(doc.priority)}</strong></div>
+      <div><span>Countdown</span><strong class="mono">${UI.escapeHtml(countdown)}</strong></div>
       <div><span>Issue Date</span><strong class="mono">${UI.escapeHtml(doc.issueDate || '—')}</strong></div>
       <div><span>Expiry Date</span><strong class="mono">${UI.escapeHtml(doc.expiryDate || 'No Expiry')}</strong></div>
-      <div><span>Storage Security</span><strong>AES-256-GCM • Cloudflare R2</strong></div>
-      <div style="grid-column: 1 / -1;"><span>Connection / Note</span><strong>${UI.escapeHtml(doc.connectionNote || 'None')}</strong></div>
+      <div><span>Storage Security</span><strong>AES-256-GCM • R2</strong></div>
+      ${
+        doc.connectionNote
+          ? `<div style="grid-column: 1 / -1;"><span>Connection / Note</span><strong>${UI.escapeHtml(doc.connectionNote)}</strong></div>`
+          : ''
+      }
     `;
   }
 
@@ -159,13 +301,26 @@
     state.activeDoc = doc;
     revokeActiveBlob();
 
+    const dialog = document.getElementById('viewer-modal-dialog');
+    const expandBtn = document.getElementById('viewer-expand-btn');
+    if (dialog) dialog.classList.remove('is-expanded');
+    if (expandBtn) {
+      expandBtn.setAttribute('aria-pressed', 'false');
+      expandBtn.textContent = 'Expand View';
+    }
+
     document.getElementById('viewer-title').textContent = doc.name;
     document.getElementById('viewer-subtitle').textContent =
-      `${doc.documentType} • ${doc.isSensitive ? 'Sensitive' : 'Non-sensitive'} • ${doc.status}`;
+      `${doc.originalFileName || doc.documentType} • Decrypted in memory`;
     renderViewerMetadata(doc);
 
     const stage = document.getElementById('viewer-stage');
+    const pdfBar = document.getElementById('viewer-pdf-bar');
+    const openTabLink = document.getElementById('viewer-open-tab-link');
     const downloadLink = document.getElementById('viewer-download-link');
+    stage.classList.remove('viewer-stage--pdf', 'viewer-stage--image');
+    if (pdfBar) pdfBar.hidden = true;
+    if (openTabLink) openTabLink.removeAttribute('href');
     downloadLink.hidden = true;
     stage.innerHTML = '<p class="panel-subtitle">Fetching ciphertext from Cloudflare R2 and decrypting via AES-256-GCM...</p>';
 
@@ -178,14 +333,24 @@
 
       stage.innerHTML = '';
       if (contentType.includes('pdf')) {
+        stage.classList.add('viewer-stage--pdf');
         const frame = document.createElement('iframe');
-        frame.src = url;
+        frame.src = `${url}#toolbar=1&navpanes=0&view=FitH`;
         frame.title = doc.name;
         stage.appendChild(frame);
+        if (pdfBar && openTabLink) {
+          openTabLink.href = url;
+          pdfBar.hidden = false;
+        }
       } else {
+        stage.classList.add('viewer-stage--image');
         const img = document.createElement('img');
         img.src = url;
         img.alt = doc.name;
+        img.title = 'Click to toggle 1:1 zoom';
+        img.addEventListener('click', () => {
+          img.classList.toggle('is-zoomed');
+        });
         stage.appendChild(img);
       }
 
@@ -259,15 +424,44 @@
       }
     });
 
-    // Filters
+    // Filters & Hero Quick Toggles
     ['filter-status', 'filter-category', 'filter-priority', 'filter-sensitive'].forEach((id) => {
-      document.getElementById(id).addEventListener('change', loadGallery);
+      document.getElementById(id).addEventListener('change', () => {
+        state.page = 1;
+        loadGallery();
+      });
     });
+
+    document.querySelectorAll('#gallery-status-pills .gallery-status-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const nextStatus = pill.getAttribute('data-status-pill') || 'All';
+        const statusSelect = document.getElementById('filter-status');
+        if (statusSelect) {
+          statusSelect.value = nextStatus;
+          state.page = 1;
+          loadGallery();
+        }
+      });
+    });
+
+    const heroSensitiveBtn = document.getElementById('hero-sensitive-toggle-btn');
+    if (heroSensitiveBtn) {
+      heroSensitiveBtn.addEventListener('click', () => {
+        const sensSelect = document.getElementById('filter-sensitive');
+        if (!sensSelect) return;
+        sensSelect.value = sensSelect.value === 'true' ? 'All' : 'true';
+        state.page = 1;
+        loadGallery();
+      });
+    }
 
     let searchDebounce;
     document.getElementById('gallery-search').addEventListener('input', () => {
       clearTimeout(searchDebounce);
-      searchDebounce = setTimeout(loadGallery, 180);
+      searchDebounce = setTimeout(() => {
+        state.page = 1;
+        loadGallery();
+      }, 180);
     });
 
     document.getElementById('reset-filters-btn').addEventListener('click', () => {
@@ -276,6 +470,7 @@
       document.getElementById('filter-category').value = 'All';
       document.getElementById('filter-priority').value = 'All';
       document.getElementById('filter-sensitive').value = 'All';
+      state.page = 1;
       loadGallery();
     });
 
@@ -309,6 +504,17 @@
     });
 
     // Viewer modal action buttons
+    const expandBtn = document.getElementById('viewer-expand-btn');
+    if (expandBtn) {
+      expandBtn.addEventListener('click', () => {
+        const dialog = document.getElementById('viewer-modal-dialog');
+        if (!dialog) return;
+        const expanded = dialog.classList.toggle('is-expanded');
+        expandBtn.setAttribute('aria-pressed', expanded ? 'true' : 'false');
+        expandBtn.textContent = expanded ? 'Compact View' : 'Expand View';
+      });
+    }
+
     document.getElementById('viewer-edit-btn').addEventListener('click', () => {
       if (state.activeDoc) {
         UI.closeModal('viewer-modal');

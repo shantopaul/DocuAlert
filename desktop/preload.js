@@ -13,4 +13,8 @@ contextBridge.exposeInMainWorld('docuAlertDesktop', Object.freeze({
   showNativeTestNotification: () =>
     ipcRenderer.invoke('docualert:test-native-notification'),
   getAppInfo: () => ipcRenderer.invoke('docualert:get-app-info'),
+  switchMode: (mode) => ipcRenderer.invoke('docualert:switch-mode', mode),
+  retryConnect: () => ipcRenderer.invoke('docualert:retry-connect'),
+  setSessionToken: (token) =>
+    ipcRenderer.send('docualert:set-session-token', String(token || '')),
 }));

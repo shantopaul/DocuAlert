@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DocuAlert — Settings &amp; Security</title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png" />
+    <link rel="alternate icon" href="favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+    <link rel="manifest" href="site.webmanifest" />
+    <meta name="theme-color" content="#0f3d5e" />
     <script src="js/theme-init.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,10 +28,7 @@
       <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
         <a href="index.html" class="sidebar-brand">
           <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="M9 12l2 2 4-4" />
-            </svg>
+            <img src="assets/logo.svg" alt="" width="38" height="38" class="brand-logo-img" />
           </div>
           <div class="brand-text">
             <span class="brand-name">DocuAlert</span>
@@ -128,18 +131,69 @@
                 <path d="M6.34 17.66l-1.41 1.41" /><path d="M19.07 4.93l-1.41 1.41" />
               </svg>
             </button>
+
+            <a href="upload.html" class="btn btn-primary topbar-hide-mobile">+ Upload Document</a>
           </div>
         </header>
 
         <main class="page-content">
+          <!-- Branded Settings & Security Hero -->
+          <section class="dashboard-hero settings-hero" aria-label="Security & notification settings overview">
+            <div class="dashboard-hero-top">
+              <div class="dashboard-hero-copy">
+                <span class="dashboard-hero-kicker">
+                  <span class="dashboard-hero-kicker-dot" aria-hidden="true"></span>
+                  Profile • AES-256 + R2 • Optional Owner PIN
+                </span>
+                <h2 class="dashboard-hero-title">Security &amp; Alert Configuration</h2>
+                <p class="dashboard-hero-sub">
+                  Manage owner email and SMS delivery targets, fine-tune multi-channel notifications, and inspect real-time vault service health.
+                </p>
+              </div>
+              <div class="dashboard-hero-actions">
+                <a href="gallery.html" class="btn btn-hero-primary">Open Vault</a>
+                <a href="reminders.html" class="btn btn-hero-ghost">Reminders Log</a>
+              </div>
+            </div>
+
+            <div class="gallery-hero-stats" aria-label="Live security status snapshot">
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Cipher</span>
+                <span class="gallery-stat-value" id="hero-status-aes">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Vault R2</span>
+                <span class="gallery-stat-value" id="hero-status-r2">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">PIN Lock</span>
+                <span class="gallery-stat-value" id="hero-status-pin">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Database</span>
+                <span class="gallery-stat-value" id="hero-status-db">—</span>
+              </div>
+            </div>
+          </section>
+
           <div class="dashboard-split">
             <!-- Left: Owner Profile, Contacts & Vault PIN Form -->
-            <form id="settings-form" style="display: flex; flex-direction: column; gap: var(--space-6);">
+            <form id="settings-form" style="display: flex; flex-direction: column; gap: var(--space-5);">
               <section class="panel">
                 <div class="panel-header">
                   <div class="panel-title-group">
-                    <h2>Owner Profile &amp; Alert Contacts</h2>
-                    <span class="panel-subtitle">Email and mobile number are used strictly for expiry reminders</span>
+                    <div class="panel-title-row">
+                      <span class="reminder-panel-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                          <circle cx="12" cy="7" r="4" />
+                        </svg>
+                      </span>
+                      <div>
+                        <h2>Owner Profile &amp; Alert Contacts</h2>
+                        <span class="panel-subtitle">Email and mobile number are used strictly for expiry reminders</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div class="panel-body">
@@ -165,8 +219,18 @@
               <section class="panel">
                 <div class="panel-header">
                   <div class="panel-title-group">
-                    <h2>Notification Channels</h2>
-                    <span class="panel-subtitle">Control which channels DocuAlert uses when deadlines approach</span>
+                    <div class="panel-title-row">
+                      <span class="reminder-panel-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                        </svg>
+                      </span>
+                      <div>
+                        <h2>Notification Channels</h2>
+                        <span class="panel-subtitle">Control which channels DocuAlert uses when deadlines approach</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div class="panel-body" style="display: flex; flex-direction: column; gap: var(--space-3);">
@@ -204,8 +268,18 @@
               <section class="panel">
                 <div class="panel-header">
                   <div class="panel-title-group">
-                    <h2>Vault PIN Lock (Optional Extra Protection)</h2>
-                    <span class="panel-subtitle">Require your Owner PIN before decrypting files from Cloudflare R2</span>
+                    <div class="panel-title-row">
+                      <span class="reminder-panel-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      </span>
+                      <div>
+                        <h2>Vault PIN Lock (Optional Extra Protection)</h2>
+                        <span class="panel-subtitle">Require your Owner PIN before decrypting files from Cloudflare R2</span>
+                      </div>
+                    </div>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm" id="lock-vault-session-btn">
                     Lock Session Now
@@ -234,8 +308,8 @@
                     <span class="form-hint">Hashed securely using scrypt with a unique random salt.</span>
                   </div>
 
-                  <div style="display: flex; justify-content: flex-end;">
-                    <button type="submit" class="btn btn-primary" id="settings-save-btn">
+                  <div class="settings-form-actions">
+                    <button type="submit" class="btn btn-vault-submit" id="settings-save-btn">
                       Save Settings
                     </button>
                   </div>
@@ -244,12 +318,22 @@
             </form>
 
             <!-- Right: Live System Security Status & Test Alert Trigger -->
-            <div style="display: flex; flex-direction: column; gap: var(--space-6);">
+            <div style="display: flex; flex-direction: column; gap: var(--space-5);">
               <section class="panel">
                 <div class="panel-header">
                   <div class="panel-title-group">
-                    <h2>System &amp; Vault Health</h2>
-                    <span class="panel-subtitle">Live status from /api/health (zero secrets exposed)</span>
+                    <div class="panel-title-row">
+                      <span class="reminder-panel-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                          <path d="M9 12l2 2 4-4" />
+                        </svg>
+                      </span>
+                      <div>
+                        <h2>System &amp; Vault Health</h2>
+                        <span class="panel-subtitle">Live status from /api/health (zero secrets exposed)</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div class="panel-body">
@@ -289,8 +373,17 @@
               <section class="panel">
                 <div class="panel-header">
                   <div class="panel-title-group">
-                    <h2>Test Multi-Channel Alert</h2>
-                    <span class="panel-subtitle">Trigger a High-priority test across In-App, Desktop, Email &amp; SMS</span>
+                    <div class="panel-title-row">
+                      <span class="reminder-panel-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                        </svg>
+                      </span>
+                      <div>
+                        <h2>Test Multi-Channel Alert</h2>
+                        <span class="panel-subtitle">Trigger a High-priority test across In-App, Desktop, Email &amp; SMS</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div class="panel-body" style="display: flex; flex-direction: column; gap: var(--space-4);">

@@ -31,6 +31,18 @@ function createDocumentsRouter(runtimeOptions = {}) {
     })
   );
 
+  // GET /api/documents/storage — Vault storage quota summary (200 MB limit)
+  router.get(
+    '/storage',
+    asyncHandler(async (req, res) => {
+      const storage = await documentService.getStorageSummary(req.user?.id);
+      res.status(200).json({
+        success: true,
+        data: storage,
+      });
+    })
+  );
+
   // GET /api/documents — List & filter documents (sorted soonest-expiring first)
   router.get(
     '/',

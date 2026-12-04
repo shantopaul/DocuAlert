@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DocuAlert — Upload Document</title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png" />
+    <link rel="alternate icon" href="favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+    <link rel="manifest" href="site.webmanifest" />
+    <meta name="theme-color" content="#0f3d5e" />
     <script src="js/theme-init.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,10 +28,7 @@
       <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
         <a href="index.html" class="sidebar-brand">
           <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="M9 12l2 2 4-4" />
-            </svg>
+            <img src="assets/logo.svg" alt="" width="38" height="38" class="brand-logo-img" />
           </div>
           <div class="brand-text">
             <span class="brand-name">DocuAlert</span>
@@ -129,19 +132,70 @@
               </svg>
             </button>
 
-            <a href="gallery.html" class="btn btn-secondary">Secure Gallery</a>
+            <a href="gallery.html" class="btn btn-secondary topbar-hide-mobile">Secure Gallery</a>
           </div>
         </header>
 
         <main class="page-content">
+          <section class="dashboard-hero upload-hero" aria-label="Guided encrypted upload overview">
+            <div class="dashboard-hero-top">
+              <div class="dashboard-hero-copy">
+                <span class="dashboard-hero-kicker">
+                  <span class="dashboard-hero-kicker-dot" aria-hidden="true"></span>
+                  Zero-Disk AES-256-GCM + Private Cloudflare R2
+                </span>
+                <h2 class="dashboard-hero-title">Encrypt &amp; Store a Document</h2>
+                <p class="dashboard-hero-sub">
+                  Files are encrypted in server memory with a unique 96-bit IV before touching private object storage, then paired with smart expiry alerts.
+                </p>
+              </div>
+              <div class="upload-hero-badges">
+                <span class="upload-hero-badge">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  AES-256 Encrypted
+                </span>
+                <span class="upload-hero-badge">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                  4-Channel Alerts
+                </span>
+              </div>
+            </div>
+
+            <div class="upload-stepper" aria-label="Upload progress steps">
+              <div class="upload-step-pill is-active" id="upload-step-1">
+                <span class="upload-step-num">1</span>
+                <span>Select File</span>
+              </div>
+              <div class="upload-step-pill" id="upload-step-2">
+                <span class="upload-step-num">2</span>
+                <span>Details &amp; Expiry</span>
+              </div>
+              <div class="upload-step-pill" id="upload-step-3">
+                <span class="upload-step-num">3</span>
+                <span>Smart Vault Alerts</span>
+              </div>
+            </div>
+          </section>
+
           <form id="upload-document-form" novalidate>
             <div class="upload-layout">
               <!-- Left Column: File Dropzone & Security Assurance -->
               <section class="panel">
                 <div class="panel-header">
                   <div class="panel-title-group">
-                    <h2>1. Select Document File</h2>
-                    <span class="panel-subtitle">JPG, PNG, WebP, or PDF up to 10 MB</span>
+                    <div class="panel-title-row">
+                      <span class="panel-step-badge" aria-hidden="true">01</span>
+                      <div>
+                        <h2>Select Document File</h2>
+                        <span class="panel-subtitle">JPG, PNG, WebP, or PDF up to 20 MB</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div class="panel-body">
@@ -160,8 +214,15 @@
                         <line x1="12" y1="3" x2="12" y2="15" />
                       </svg>
                     </div>
-                    <strong>Drop document image or PDF here</strong>
-                    <span class="form-hint">or click to browse from your device</span>
+                    <strong id="dropzone-heading">Drop document image or PDF here</strong>
+                    <span class="form-hint">or tap to browse from device storage or camera</span>
+                    <div class="dropzone-formats" aria-hidden="true">
+                      <span class="dropzone-format-pill">JPG</span>
+                      <span class="dropzone-format-pill">PNG</span>
+                      <span class="dropzone-format-pill">WebP</span>
+                      <span class="dropzone-format-pill">PDF</span>
+                      <span class="dropzone-format-pill">Max 20 MB</span>
+                    </div>
                   </div>
 
                   <div class="file-preview-box" id="file-preview-box" hidden>
@@ -169,18 +230,35 @@
                     <div id="file-preview-pdf" class="badge badge-neutral" hidden>PDF Document Selected</div>
                     <div class="file-preview-meta">
                       <span id="file-preview-name" class="mono"></span>
-                      <button type="button" class="btn btn-ghost btn-sm" id="clear-file-btn">Remove</button>
+                      <div class="file-preview-actions">
+                        <button type="button" class="btn btn-secondary btn-sm" id="change-file-btn">Replace</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="clear-file-btn">Remove</button>
+                      </div>
                     </div>
                   </div>
 
                   <div class="security-strip">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                       <path d="M9 12l2 2 4-4" />
                     </svg>
                     <div>
                       <strong>Protected with AES-256 Encryption → Private Cloudflare R2</strong>
                       Your file is encrypted in server memory with a unique IV before upload. Raw images never touch local server disks or public URLs.
+                    </div>
+                  </div>
+
+                  <div class="vault-storage-card" id="upload-storage-card" aria-label="Vault storage usage">
+                    <div class="vault-storage-head">
+                      <strong>Vault Storage (200 MB Quota)</strong>
+                      <span class="badge badge-neutral mono" id="upload-storage-badge">Checking...</span>
+                    </div>
+                    <div class="vault-storage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="200" aria-valuenow="0" id="upload-storage-progressbar">
+                      <div class="vault-storage-fill" id="upload-storage-fill"></div>
+                    </div>
+                    <div class="vault-storage-meta">
+                      <span>Used: <strong class="mono" id="upload-storage-used">—</strong> (<span id="upload-storage-files">0</span> files)</span>
+                      <span class="vault-storage-free">Free: <span class="mono" id="upload-storage-free">—</span></span>
                     </div>
                   </div>
                 </div>
@@ -190,13 +268,32 @@
               <section class="panel">
                 <div class="panel-header">
                   <div class="panel-title-group">
-                    <h2>2. Document Details &amp; Reminder Options</h2>
-                    <span class="panel-subtitle">DocuAlert automatically recommends priority &amp; channels</span>
+                    <div class="panel-title-row">
+                      <span class="panel-step-badge" aria-hidden="true">02</span>
+                      <div>
+                        <h2>Document Details &amp; Reminder Options</h2>
+                        <span class="panel-subtitle">DocuAlert automatically recommends priority &amp; alert channels</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div class="panel-body" style="display: flex; flex-direction: column; gap: var(--space-5);">
+                <div class="panel-body upload-form-body" style="display: flex; flex-direction: column; gap: var(--space-5);">
                   <div class="form-grid">
+                    <div class="form-field form-field--full">
+                      <span class="form-label">Quick Document Preset</span>
+                      <div class="doc-type-chips" id="doc-type-chips" role="group" aria-label="Quick document type selection">
+                        <button type="button" class="doc-type-chip is-active" data-doc-type="Passport">Passport</button>
+                        <button type="button" class="doc-type-chip" data-doc-type="NID">NID Card</button>
+                        <button type="button" class="doc-type-chip" data-doc-type="Driving License">Driving License</button>
+                        <button type="button" class="doc-type-chip" data-doc-type="Birth Certificate">Birth Certificate</button>
+                        <button type="button" class="doc-type-chip" data-doc-type="Certificate">Certificate</button>
+                        <button type="button" class="doc-type-chip" data-doc-type="Trade License">Trade License</button>
+                        <button type="button" class="doc-type-chip" data-doc-type="Vehicle Document">Vehicle</button>
+                        <button type="button" class="doc-type-chip" data-doc-type="Other">Other</button>
+                      </div>
+                    </div>
+
                     <div class="form-field form-field--full">
                       <label class="form-label" for="doc-name">Document Name *</label>
                       <input
@@ -293,12 +390,18 @@
                     <div class="form-field form-field--full">
                       <div class="smart-box" id="smart-preview-box">
                         <div class="smart-box-header">
-                          <strong>Smart Priority Recommendation</strong>
+                          <strong class="smart-box-title">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
+                            </svg>
+                            Smart Priority Recommendation
+                          </strong>
                           <span id="smart-priority-badge"></span>
                         </div>
                         <p class="smart-box-reason" id="smart-reason-text">
                           Analyzing document type and category...
                         </p>
+                        <div class="smart-milestones-row" id="smart-milestones-row"></div>
                         <div class="badge-row" id="smart-channels-row"></div>
                       </div>
                     </div>
@@ -314,9 +417,9 @@
                     </div>
                   </div>
 
-                  <div style="display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--border-default);">
+                  <div class="upload-form-actions">
                     <a href="index.html" class="btn btn-secondary">Cancel</a>
-                    <button type="submit" class="btn btn-primary" id="upload-submit-btn">
+                    <button type="submit" class="btn btn-vault-submit" id="upload-submit-btn">
                       Encrypt &amp; Upload to R2 Vault
                     </button>
                   </div>

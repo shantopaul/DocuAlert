@@ -9,6 +9,7 @@ const {
   PRIORITY_RULES,
   SMART_TYPE_DEFAULTS,
   CATEGORY_DEFAULT_PRIORITY,
+  UPLOAD_LIMITS,
 } = require('../config/constants');
 const { readStore, updateStore } = require('../utils/storage');
 const { encryptBuffer, decryptBuffer } = require('../utils/encryption');
@@ -267,9 +268,56 @@ async function syncDocumentReminder(doc, options = {}) {
   });
 }
 
+function formatMbLabel(bytes) {
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function computeStorageSummary(docs, userId) {
+  const userDocs = (docs || []).filter((d) => belongsToUser(d, userId));
+  const usedBytes = userDocs.reduce(
+    (sum, doc) => sum + Math.max(0, Number(doc.fileSize) || 0),
+    0
+  );
+  const maxBytes = UPLOAD_LIMITS.MAX_TOTAL_STORAGE_BYTES;
+  const freeBytes = Math.max(0, maxBytes - usedBytes);
+  const usedPercent = Math.min(
+    100,
+    Number(((usedBytes / maxBytes) * 100).toFixed(1))
+  );
+
+  return {
+    usedBytes,
+    maxBytes,
+    freeBytes,
+    usedPercent,
+    fileCount: userDocs.length,
+    maxFileSizeBytes: UPLOAD_LIMITS.MAX_FILE_SIZE_BYTES,
+    maxFileSizeLabel: UPLOAD_LIMITS.MAX_FILE_SIZE_LABEL,
+    maxTotalStorageLabel: UPLOAD_LIMITS.MAX_TOTAL_STORAGE_LABEL,
+  };
+}
+
+function assertStorageQuota({ incomingBytes, replacedBytes = 0, docs, userId }) {
+  const { usedBytes, maxBytes, freeBytes } = computeStorageSummary(docs, userId);
+  const netIncrease = Math.max(0, incomingBytes - Math.max(0, replacedBytes));
+  if (usedBytes + netIncrease > maxBytes) {
+    throw new AppError(
+      413,
+      'STORAGE_QUOTA_EXCEEDED',
+      `Vault storage quota of ${UPLOAD_LIMITS.MAX_TOTAL_STORAGE_LABEL} exceeded (${formatMbLabel(freeBytes)} free). Delete unused documents or upload a smaller file.`
+    );
+  }
+}
+
+async function getStorageSummary(userId) {
+  const docs = await readStore('documents');
+  return computeStorageSummary(docs, userId);
+}
+
 /**
- * Creates a new document: validates metadata, encrypts file via AES-256-GCM in memory,
- * uploads ciphertext to Cloudflare R2, saves metadata, and attaches smart reminder if requested.
+ * Creates a new document: validates metadata, checks 200 MB vault quota,
+ * encrypts file via AES-256-GCM in memory, uploads ciphertext to Cloudflare R2,
+ * saves metadata, and attaches smart reminder if requested.
  */
 async function createDocument(payload, file, runtimeOptions = {}) {
   if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
@@ -281,6 +329,14 @@ async function createDocument(payload, file, runtimeOptions = {}) {
   }
 
   const meta = validateDocumentMetadata(payload);
+  const existingDocs = await readStore('documents');
+  assertStorageQuota({
+    incomingBytes: file.buffer.length,
+    replacedBytes: 0,
+    docs: existingDocs,
+    userId: runtimeOptions.userId,
+  });
+
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
@@ -402,6 +458,8 @@ async function getDashboardSummary(userId) {
     categoryBreakdown[doc.category] = (categoryBreakdown[doc.category] || 0) + 1;
   }
 
+  const allStoreDocs = await readStore('documents');
+
   return {
     counts: {
       total: allDocs.length,
@@ -411,6 +469,7 @@ async function getDashboardSummary(userId) {
       highPriority: highPriorityDocs.length,
       sensitive: sensitiveCount,
     },
+    storage: computeStorageSummary(allStoreDocs, userId),
     expiredDocs,
     expiringSoonDocs,
     upcomingDocs,
@@ -491,6 +550,13 @@ async function updateDocument(id, payload, file, runtimeOptions = {}) {
   const oldR2Key = existing.r2Key;
 
   if (file && Buffer.isBuffer(file.buffer) && file.buffer.length > 0) {
+    assertStorageQuota({
+      incomingBytes: file.buffer.length,
+      replacedBytes: Number(existing.fileSize) || 0,
+      docs,
+      userId: runtimeOptions.userId,
+    });
+
     const { encryptedBuffer, iv, authTag, algorithm } = encryptBuffer(
       file.buffer,
       runtimeOptions.encryptionKey
@@ -614,6 +680,14 @@ async function renewDocument(id, payload = {}, file, runtimeOptions = {}) {
   const oldR2Key = existing.r2Key;
 
   if (file && Buffer.isBuffer(file.buffer) && file.buffer.length > 0) {
+    const allDocs = await readStore('documents');
+    assertStorageQuota({
+      incomingBytes: file.buffer.length,
+      replacedBytes: Number(existing.fileSize) || 0,
+      docs: allDocs,
+      userId: runtimeOptions.userId,
+    });
+
     const { encryptedBuffer, iv, authTag, algorithm } = encryptBuffer(
       file.buffer,
       runtimeOptions.encryptionKey
@@ -718,6 +792,7 @@ module.exports = {
   createDocument,
   listDocuments,
   getDashboardSummary,
+  getStorageSummary,
   getDocumentById,
   getDecryptedDocumentFile,
   updateDocument,

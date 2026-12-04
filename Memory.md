@@ -113,6 +113,75 @@
 - Exposed `d1Configured` and `databaseProvider` in `GET /api/health` (`server.js`) and updated `.env.example` & `README.md`.
 - Configured local `.env` with `docualert-db` and ran live SQL verification (all 5 tables created in Cloudflare D1, live Signup/Login/Cleanup passed, `/api/health` reports `databaseProvider: "cloudflare-d1-sqlite"`).
 
+### 2026-12-04 — Guided Upload UI/UX, Brand Color & Mobile Optimization (`feature/docualert`)
+- Added `.upload-hero` with Deep Navy → Teal → Secure Emerald brand styling (`--hero-gradient`) and an interactive 3-step progress bar (`upload-step-1`, `upload-step-2`, `upload-step-3`) in `frontend/upload.html` and `frontend/js/upload.js`.
+- Upgraded `.dropzone` and `#file-preview-box` in `frontend/css/components.css` and `frontend/upload.html` with gradient tint hover/dragover feedback, format pills (`JPG`, `PNG`, `WebP`, `PDF`, `Max 10 MB`), `.is-has-file` state, and touch-friendly `Replace` / `Remove` actions.
+- Added quick one-tap Document Type preset chips (`#doc-type-chips`) synced two-way with `#doc-type` and horizontal mobile chip scrolling, enhanced `.choice-card` radio indicators (`min-height: 60px`), WCAG-checked `.btn-vault-submit` brand gradient button, `16px` mobile inputs to avoid auto-zoom, and full-width stacked mobile submit bar above `.mobile-bottom-nav`.
+- Verified `node --check frontend/js/upload.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 275), all 26 `upload.js` DOM bindings, and `200 OK` responses on `/upload.html`, `/css/components.css`, and `/js/upload.js` from `server.js`.
+
+### 2026-12-04 — Secure Gallery UI/UX, Brand Color & Mobile Optimization (`feature/docualert`)
+- Added `.gallery-hero` with Deep Navy → Teal → Secure Emerald branding (`--hero-gradient`), live vault metrics (`#gallery-stat-total`, `#gallery-stat-sensitive`, `#gallery-stat-soon`, `#gallery-stat-expired`), and one-tap `Sensitive Only` toggle (`#hero-sensitive-toggle-btn`) in `frontend/gallery.html` and `frontend/js/gallery.js`.
+- Added swipeable quick expiry status pills (`#gallery-status-pills`) synced two-way with `#filter-status`, compact 2-column mobile `.filter-bar` with full-width search and `16px` touch controls, status top-accent bars on `.doc-card` (`doc-card--expired`, `doc-card--soon`, `doc-card--valid`), `.doc-card-decrypt-btn` brand CTA, and mobile-optimized viewer/modal sizing in `frontend/css/components.css`.
+- Verified `node --check frontend/js/gallery.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 312), all 47 `gallery.js` DOM bindings, and `200 OK` responses on `/gallery.html`, `/css/components.css`, and `/js/gallery.js` from `server.js`.
+
+### 2026-12-04 — Smart Reminders & SMS Audit UI/UX, Brand Color & Mobile Optimization (`feature/docualert`)
+- Added `.reminders-hero` with Deep Navy → Teal → Secure Emerald branding (`--hero-gradient`), live metrics (`#rem-stat-active`, `#rem-stat-high`, `#rem-stat-paused`, `#rem-stat-logs`), and prominent `Run Reminder Check Now` + `Alert Settings` actions in `frontend/reminders.html` and `frontend/js/reminders.js`.
+- Added mobile card stack (`#reminders-mobile-list`) synced with `#reminders-tbody` toggle/remove actions so phones avoid horizontal table scrolling, plus branded panel icons (`.reminder-panel-icon`), milestone pills (`#rem-smart-milestones`), `.btn-vault-submit`, `.watchlist-item--high` SMS audit accents, and responsive `.audit-filter-group` touch buttons in `frontend/css/components.css`.
+- Verified `node --check frontend/js/reminders.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 325), all 19 `reminders.js` DOM bindings, and `200 OK` responses on `/reminders.html`, `/css/components.css`, and `/js/reminders.js` from `server.js`.
+
+### 2026-12-04 — Settings & Security Profile UI/UX, Brand Color & Mobile Optimization (`feature/docualert`)
+- Added `.settings-hero` with Deep Navy → Teal → Secure Emerald branding (`--hero-gradient`), live snapshot metrics (`#hero-status-aes`, `#hero-status-r2`, `#hero-status-pin`, `#hero-status-db`), and topbar `topbar-hide-mobile` polish in `frontend/settings.html` and `frontend/js/settings.js`.
+- Upgraded `.toggle-row` checkboxes to sleek 44×24px pill switches with `--color-accent` active track, added `.reminder-panel-icon` panel headers, `.status-tile--ok` / `.status-tile--warn` highlights, `.btn-vault-submit` on `Save Settings`, `16px`/`44px+` mobile inputs, full-width mobile CTAs, and `prefers-reduced-motion` guard in `frontend/css/components.css`.
+- Verified `node --check frontend/js/settings.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 337), all 20 `settings.js` DOM bindings, and `200 OK` responses on `/settings.html`, `/css/components.css`, and `/js/settings.js` from `server.js`.
+
+### 2026-12-04 — Decrypted Document Preview Modal Optimization (`feature/docualert`)
+- Expanded `#viewer-modal` (`.modal--viewer` up to `980px` / `1340px` expanded via `#viewer-expand-btn`) with larger flush PDF stage (`.viewer-stage--pdf`, `height: clamp(340px, 56vh, 620px)`), `#toolbar=1&navpanes=0&view=FitH` PDF framing to hide the cramped sidebar thumbnail strip, `#viewer-pdf-bar` with `Open Full Tab` link (`#viewer-open-tab-link`) for mobile browsers, and click-to-zoom 1:1 image inspection (`is-zoomed`).
+- Upgraded modal metadata (`#viewer-badges`, Countdown pill, conditional `Connection / Note`), `.btn-vault-submit` download button, and stacked 2-column mobile footer/meta styling in `frontend/gallery.html`, `frontend/js/gallery.js`, and `frontend/css/components.css`.
+- Verified `node --check frontend/js/gallery.js`, CSS brace balance (`components.css`: 356), all 52 `gallery.js` DOM bindings, and `200 OK` on `/gallery.html`.
+
+### 2026-12-04 — 20 MB File Upload Cap & 200 MB Vault Storage Counter (`feature/docualert`)
+- Increased per-file upload cap from `10 MB` to `20 MB` (`UPLOAD_LIMITS.MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024`) in `backend/config/constants.js` and `frontend/js/upload.js`, and added `200 MB` total user vault quota (`MAX_TOTAL_STORAGE_BYTES = 200 * 1024 * 1024`).
+- Added `computeStorageSummary()`, `assertStorageQuota()` (`413 STORAGE_QUOTA_EXCEEDED` enforced on create, file replacement, and renewal before encryption/R2 upload), and `GET /api/documents/storage` (plus `storage` in `GET /api/documents/dashboard`) in `backend/services/documentService.js` and `backend/routes/documents.js`.
+- Added live `Used` / `Free` storage progress bars to `frontend/upload.html` (`#upload-storage-card`, with client-side free-space check before upload) and `frontend/gallery.html` (`.hero-storage-strip`, plus per-document file size badges on cards), shared `DocuAlertUI.formatBytes()` in `frontend/js/ui.js`, `API.getStorageSummary()` in `frontend/js/api.js`, and updated `(max 20 MB)` in `frontend/index.html`.
+- Verified `GET /api/documents/storage`, `UPLOAD_LIMITS` (`20 MB` / `200 MB`), `node --check` on all edited JS files, CSS braces (`components.css`: 370), all DOM bindings (`upload.js`: 32, `gallery.js`: 57), and HTTP `200` on `/upload.html` and `/gallery.html`.
+
+### 2026-12-04 — Smart Date & Data Input Power-Bar Optimization (`feature/docualert`)
+- Added `initDatePowerBars()`, `parseFlexibleDate()`, `addMonthsToIso()`, and `refreshDatePowerBars()` in `frontend/js/ui.js` (auto-wired on shell init & modal open across Upload, Gallery Edit/Renew, and Dashboard Renew):
+  - **1-Tap Issue Presets:** `Today`, `-1 Yr`, `-5 Yr`, `Clear`, plus direct flexible paste & `Type DD/MM` inline parser (`DD/MM/YYYY`, `DD-MM-YYYY`, `DDMMYYYY`, `YYYY-MM-DD`, `15 Aug 2030`).
+  - **1-Tap Validity Presets & Live Countdown:** `+6 Mo`, `+1 Yr`, `+2 Yr`, `+5 Yr`, `+10 Yr` calculated automatically from `Issue Date` (or `Today`), paired with a live semantic countdown & date-range error hint (`Valid`, `Expiring soon`, `Expired`, `Expiry Date cannot be earlier than Issue Date`).
+- Added type-aware `DOC_NAME_PLACEHOLDERS` in `frontend/js/upload.js` and styled `.date-power-bar`, `.date-chip`, `.date-quick-type`, and `.date-live-hint` (with `16px` / `32px+` mobile touch styling) in `frontend/css/components.css`.
+- Verified `parseFlexibleDate` unit tests (including leap/invalid calendar guard), `node --check` on `ui.js` & `upload.js`, CSS braces (`components.css`: 390), and HTTP `200` on `/js/ui.js` & `/css/components.css`.
+
+### 2026-12-04 — Branded Pagination Across Reminders Audit, Reminders Table & Gallery (`feature/docualert`)
+- Added shared `DocuAlertUI.paginate()` and `DocuAlertUI.renderPagination()` helpers in `frontend/js/ui.js` plus responsive `.pagination-bar` styles (brand Navy → Emerald active page buttons, `38px+` mobile touch buttons, page-size selector) in `frontend/css/components.css`.
+- Wired pagination in `frontend/reminders.html` & `frontend/js/reminders.js` for **Notification & High-Priority SMS Delivery Log** (`#audit-pagination-bar`, default `5 / page`, options `5 / 10 / 20`, filter resets to page 1) and **Scheduled Reminders** (`#reminders-pagination-bar`, default `6 / page`, options `6 / 12 / 24`, synced across desktop table & mobile cards).
+- Wired pagination in `frontend/gallery.html` & `frontend/js/gallery.js` (`#gallery-pagination-bar`, default `9 / page`, options `6 / 9 / 18`, resets to page 1 cleanly on search/filter changes).
+- Verified `paginate()` unit tests, `node --check` on `ui.js` / `reminders.js` / `gallery.js`, CSS braces (`components.css`: 408), all DOM bindings (`reminders.js`: 21, `gallery.js`: 58), and HTTP `200` on `/reminders.html` & `/gallery.html`.
+
+### 2026-12-04 — Custom Branded Calendar Popover Replacing Native Browser Popup (`feature/docualert`)
+- Replaced the unstyled native gray calendar trigger with `.date-input-shell` + `.date-input-cal-btn` opening DocuAlert's custom `.doc-cal-popover` in `frontend/js/ui.js` and `frontend/css/components.css`:
+  - **1-Click Month & Year Jump (`1950`–`2050`):** Instant dropdown navigation without clicking through years of monthly arrows, plus Navy → Emerald selected-date ring and Today outline.
+  - **Integrated Flexible Entry & Clean Single-Line Presets:** Moved the `DD/MM/YYYY` / `15 Aug 2030` text box inside `.doc-cal-popover` so preset chips (`Today`, `-1 Yr`, `-5 Yr`, `Clear`, and `+6 Mo` .. `+10 Yr`) sit cleanly on a single compact line with zero field overlap or double-row clutter, plus centered mobile sheet backdrop support.
+- Verified `ui.js` syntax + `parseFlexibleDate`/`paginate` helpers, CSS braces (`components.css`: 433), and HTTP `200` on `/js/ui.js` & `/css/components.css`.
+
+### 2026-12-04 — Custom DocuAlert Vector Logo, Favicon Suite & Desktop Icons (`feature/docualert`)
+- Designed bespoke Deep Vault Navy → Teal → Secure Emerald document-and-shield emblem (`frontend/assets/logo.svg`, `frontend/assets/favicon.svg`, `frontend/site.webmanifest`).
+- Rendered 4× supersampled antialiased PNG and multi-resolution ICO assets (`frontend/favicon.ico`, `frontend/assets/favicon-32x32.png`, `frontend/assets/apple-touch-icon.png`, `frontend/assets/favicon-192x192.png`, `frontend/assets/favicon-512x512.png`, `desktop/assets/icon.png`, `desktop/assets/icon.ico`).
+- Wired favicon/manifest links and `.brand-mark` (`assets/logo.svg`) across all 6 HTML pages (`index.html`, `upload.html`, `gallery.html`, `reminders.html`, `settings.html`, `login.html`) and updated `.brand-mark` container styles in `frontend/css/base.css` and `frontend/css/auth.css`.
+- Visually verified `desktop/assets/icon.png` & `favicon-32x32.png`, checked CSS braces (`base.css`: 85, `auth.css`: 71), and confirmed HTTP `200` on all 12 static HTML + icon routes via `server.js`.
+
+### 2026-12-04 — Windows Desktop `.exe` Build & Packaged Runtime Verification (`feature/docualert`)
+- Updated `package.json` (`build.asarUnpack: ["desktop/assets/**"]`) and `desktop/main.js` (`resolveDesktopAsset()` + Windows `WINDOW_ICON_PATH` using `desktop/assets/icon.ico` alongside `icon.png` + `DOCUALERT_SMOKE_OUT` verification hook) so the new DocuAlert Swiss Vault logo & `.ico`/`.png` icons unpack cleanly outside ASAR for Win32 window, taskbar, tray, and toast notifications.
+- Built portable Windows binary via `npm run build:win` producing `dist/DocuAlert-1.0.0-win-x64.exe` (~111.6 MB) and `dist/win-unpacked/DocuAlert.exe`.
+- Verified Electron dev smoke test (`npx electron desktop/main.js`) and live packaged smoke tests on BOTH `dist/win-unpacked/DocuAlert.exe` (`EXIT=0`) and standalone `dist/DocuAlert-1.0.0-win-x64.exe` (`EXIT=0`, `healthStatus: "ok"`, `logoStatus: 200`, `iconExists: true`, `pngIconExists: true`, `isPackaged: true`).
+
+### 2026-12-04 — Real NSIS Windows Installer & Live Cloud/Local Desktop App (`feature/docualert`)
+- Added `nsis` Windows Installer target alongside `portable` in `package.json` (`oneClick: false`, `allowToChangeInstallationDirectory: true`, Desktop & Start Menu shortcuts, DocuAlert `icon.ico` for installer/uninstaller/header, producing `dist/DocuAlert-Setup-1.0.0-win-x64.exe` and `dist/DocuAlert-Portable-1.0.0-win-x64.exe`).
+- Upgraded `desktop/main.js`, `desktop/preload.js`, and `frontend/js/ui.js` into a full production desktop app:
+  - Added automatic Cloud/Local Vault mode manager (`https://docualert-7eym.onrender.com` default when installed without local `.env`, or Local Embedded Server) with Tray Menu `Vault Connection Mode` switcher persisted in `desktop-prefs.json`, branded Connecting/Offline fallback screen (`Retry Connection` / `Use Local Offline Vault`), and `safeLoadUrl()` handling Chromium `ERR_ABORTED` cleanly on unauthenticated `index.html` → `login.html` redirects.
+  - Wired authenticated `docuAlertDesktop.setSessionToken(...)` sync between renderer (`ui.js`) and main process (`desktop/main.js`) so background tray polling and manual checks fire native Windows Toast notifications.
+- Verified packaged binaries in BOTH modes (`dist/win-unpacked/DocuAlert.exe` Local `EXIT=0` + Cloud `EXIT=0`, plus `dist/DocuAlert-Portable-1.0.0-win-x64.exe` `EXIT=0`, `isPackaged: true`, `healthStatus: "ok"`, `iconExists: true`).
+
 ---
 
 ## 4. Files Currently Being Worked On
