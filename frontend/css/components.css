@@ -1735,6 +1735,10 @@
   gap: var(--space-3);
 }
 
+.settings-hero {
+  gap: 14px;
+}
+
 .status-tile {
   padding: 14px;
   border-radius: var(--radius-md);
@@ -1743,6 +1747,16 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.status-tile--ok {
+  border-color: var(--color-accent-border);
+  background: linear-gradient(145deg, var(--color-accent-soft) 0%, var(--bg-app) 72%);
+}
+
+.status-tile--warn {
+  border-color: var(--status-soon-border);
 }
 
 .status-tile-head {
@@ -1750,6 +1764,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .toggle-row {
@@ -1757,17 +1772,63 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  min-height: 58px;
   padding: 12px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
   background: var(--bg-app);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.toggle-row:hover {
+  border-color: var(--color-primary-border);
 }
 
 .toggle-row input[type="checkbox"] {
+  position: relative;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.toggle-row input[type="checkbox"]::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
   width: 18px;
   height: 18px;
-  accent-color: var(--color-primary);
-  cursor: pointer;
+  border-radius: var(--radius-full);
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform var(--transition-fast);
+}
+
+.toggle-row input[type="checkbox"]:checked {
+  background: var(--color-accent);
+}
+
+.toggle-row input[type="checkbox"]:checked::after {
+  transform: translateX(20px);
+}
+
+.toggle-row input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.settings-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
 
 .upload-layout > .panel,
@@ -2266,6 +2327,24 @@
     flex: 1 1 auto;
     min-height: 38px;
   }
+
+  /* Settings Mobile Enhancements */
+  #settings-form .form-input,
+  #settings-form .form-select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .settings-form-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .settings-form-actions .btn,
+  #send-test-alert-btn {
+    width: 100%;
+    min-height: 46px;
+  }
 }
 
 @media (max-width: 1120px) {
@@ -2280,7 +2359,8 @@
   .doc-card:hover {
     transform: none;
   }
-  .vault-health-seg {
+  .vault-health-seg,
+  .toggle-row input[type="checkbox"]::after {
     transition: none;
   }
 }

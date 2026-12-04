@@ -12,6 +12,24 @@
     if (!el) return;
     el.className = `badge ${isReady ? 'badge-valid' : 'badge-soon'}`;
     el.textContent = isReady ? okLabel : warnLabel;
+
+    const tile = el.closest('.status-tile');
+    if (tile) {
+      tile.classList.toggle('status-tile--ok', Boolean(isReady));
+      tile.classList.toggle('status-tile--warn', !isReady);
+    }
+  }
+
+  function updateHeroSecuritySnapshot(user, health, services) {
+    const aesHero = document.getElementById('hero-status-aes');
+    const r2Hero = document.getElementById('hero-status-r2');
+    const pinHero = document.getElementById('hero-status-pin');
+    const dbHero = document.getElementById('hero-status-db');
+
+    if (aesHero) aesHero.textContent = services.encryptionKeyConfigured ? 'AES-256' : 'Missing';
+    if (r2Hero) r2Hero.textContent = services.r2Configured ? 'Connected' : 'Pending';
+    if (pinHero) pinHero.textContent = user.vaultLockEnabled ? 'Enabled' : 'Optional';
+    if (dbHero) dbHero.textContent = services.d1Configured ? 'D1 SQL' : 'Local';
   }
 
   async function loadProfileAndHealth() {
@@ -35,6 +53,7 @@
         : 'No Vault PIN configured yet.';
 
       const services = (health && health.services) || {};
+      updateHeroSecuritySnapshot(user, health, services);
       setStatusBadge(
         'status-aes-badge',
         services.encryptionKeyConfigured,

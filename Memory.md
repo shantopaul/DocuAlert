@@ -129,6 +129,11 @@
 - Added mobile card stack (`#reminders-mobile-list`) synced with `#reminders-tbody` toggle/remove actions so phones avoid horizontal table scrolling, plus branded panel icons (`.reminder-panel-icon`), milestone pills (`#rem-smart-milestones`), `.btn-vault-submit`, `.watchlist-item--high` SMS audit accents, and responsive `.audit-filter-group` touch buttons in `frontend/css/components.css`.
 - Verified `node --check frontend/js/reminders.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 325), all 19 `reminders.js` DOM bindings, and `200 OK` responses on `/reminders.html`, `/css/components.css`, and `/js/reminders.js` from `server.js`.
 
+### 2026-12-04 — Settings & Security Profile UI/UX, Brand Color & Mobile Optimization (`feature/docualert`)
+- Added `.settings-hero` with Deep Navy → Teal → Secure Emerald branding (`--hero-gradient`), live snapshot metrics (`#hero-status-aes`, `#hero-status-r2`, `#hero-status-pin`, `#hero-status-db`), and topbar `topbar-hide-mobile` polish in `frontend/settings.html` and `frontend/js/settings.js`.
+- Upgraded `.toggle-row` checkboxes to sleek 44×24px pill switches with `--color-accent` active track, added `.reminder-panel-icon` panel headers, `.status-tile--ok` / `.status-tile--warn` highlights, `.btn-vault-submit` on `Save Settings`, `16px`/`44px+` mobile inputs, full-width mobile CTAs, and `prefers-reduced-motion` guard in `frontend/css/components.css`.
+- Verified `node --check frontend/js/settings.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 337), all 20 `settings.js` DOM bindings, and `200 OK` responses on `/settings.html`, `/css/components.css`, and `/js/settings.js` from `server.js`.
+
 ---
 
 ## 4. Files Currently Being Worked On
