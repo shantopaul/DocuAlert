@@ -158,6 +158,12 @@
 - Wired pagination in `frontend/gallery.html` & `frontend/js/gallery.js` (`#gallery-pagination-bar`, default `9 / page`, options `6 / 9 / 18`, resets to page 1 cleanly on search/filter changes).
 - Verified `paginate()` unit tests, `node --check` on `ui.js` / `reminders.js` / `gallery.js`, CSS braces (`components.css`: 408), all DOM bindings (`reminders.js`: 21, `gallery.js`: 58), and HTTP `200` on `/reminders.html` & `/gallery.html`.
 
+### 2026-12-04 — Custom Branded Calendar Popover Replacing Native Browser Popup (`feature/docualert`)
+- Replaced the unstyled native gray calendar trigger with `.date-input-shell` + `.date-input-cal-btn` opening DocuAlert's custom `.doc-cal-popover` in `frontend/js/ui.js` and `frontend/css/components.css`:
+  - **1-Click Month & Year Jump (`1950`–`2050`):** Instant dropdown navigation without clicking through years of monthly arrows, plus Navy → Emerald selected-date ring and Today outline.
+  - **Integrated Flexible Entry & Clean Single-Line Presets:** Moved the `DD/MM/YYYY` / `15 Aug 2030` text box inside `.doc-cal-popover` so preset chips (`Today`, `-1 Yr`, `-5 Yr`, `Clear`, and `+6 Mo` .. `+10 Yr`) sit cleanly on a single compact line with zero field overlap or double-row clutter, plus centered mobile sheet backdrop support.
+- Verified `ui.js` syntax + `parseFlexibleDate`/`paginate` helpers, CSS braces (`components.css`: 433), and HTTP `200` on `/js/ui.js` & `/css/components.css`.
+
 ---
 
 ## 4. Files Currently Being Worked On

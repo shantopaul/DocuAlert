@@ -480,88 +480,334 @@
     return Math.round((b - a) / 86400000);
   }
 
-  function buildQuickTypeBox(inputEl, onApplied) {
-    const wrap = document.createElement('div');
-    wrap.className = 'date-quick-type';
-    wrap.hidden = true;
+  const CAL_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>';
 
-    const textInput = document.createElement('input');
-    textInput.type = 'text';
-    textInput.placeholder = 'DD/MM/YYYY or 15 Aug 2030';
-    textInput.setAttribute('aria-label', 'Type or paste date flexibly');
+  const CALENDAR_MONTH_LABELS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
 
-    const statusBadge = document.createElement('span');
-    statusBadge.className = 'date-quick-parsed';
-    statusBadge.textContent = 'Type date';
+  const calState = {
+    popover: null,
+    backdrop: null,
+    activeInput: null,
+    activeTrigger: null,
+    activeRole: 'issue',
+    activePairRefs: null,
+    viewYear: new Date().getFullYear(),
+    viewMonth: new Date().getMonth(),
+  };
 
-    const applyBtn = document.createElement('button');
-    applyBtn.type = 'button';
-    applyBtn.className = 'date-chip date-chip--accent';
-    applyBtn.textContent = 'Apply';
+  function closeCalendarPopover() {
+    if (calState.popover) calState.popover.hidden = true;
+    if (calState.backdrop) calState.backdrop.classList.remove('is-open');
+    calState.activeInput = null;
+    calState.activeTrigger = null;
+  }
 
-    textInput.addEventListener('input', () => {
-      const iso = parseFlexibleDate(textInput.value);
+  function ensureCalendarPopover() {
+    if (calState.popover) return calState.popover;
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'doc-cal-backdrop';
+    backdrop.addEventListener('click', closeCalendarPopover);
+
+    const pop = document.createElement('div');
+    pop.className = 'doc-cal-popover';
+    pop.hidden = true;
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Select date');
+
+    const monthOptions = CALENDAR_MONTH_LABELS.map(
+      (label, idx) => `<option value="${idx}">${label}</option>`
+    ).join('');
+
+    const yearOptions = Array.from({ length: 101 }, (_, i) => 1950 + i)
+      .map((y) => `<option value="${y}">${y}</option>`)
+      .join('');
+
+    pop.innerHTML = `
+      <div class="doc-cal-header">
+        <button type="button" class="doc-cal-nav-btn" data-cal-prev aria-label="Previous month">‹</button>
+        <div class="doc-cal-selects">
+          <select class="doc-cal-select doc-cal-select--month" data-cal-month aria-label="Month">${monthOptions}</select>
+          <select class="doc-cal-select doc-cal-select--year" data-cal-year aria-label="Year">${yearOptions}</select>
+        </div>
+        <button type="button" class="doc-cal-nav-btn" data-cal-next aria-label="Next month">›</button>
+      </div>
+      <div class="doc-cal-type-row">
+        <input type="text" class="doc-cal-type-input" data-cal-type placeholder="DD/MM/YYYY or 15 Aug 2030" aria-label="Type flexible date" />
+        <span class="date-quick-parsed" data-cal-parsed>DD/MM</span>
+        <button type="button" class="date-chip date-chip--accent" data-cal-apply>Set</button>
+      </div>
+      <div class="doc-cal-weekdays">
+        <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+      </div>
+      <div class="doc-cal-days" data-cal-days></div>
+      <div class="doc-cal-footer" data-cal-footer></div>
+    `;
+
+    document.body.append(backdrop, pop);
+    calState.backdrop = backdrop;
+    calState.popover = pop;
+
+    const monthSel = pop.querySelector('[data-cal-month]');
+    const yearSel = pop.querySelector('[data-cal-year]');
+    const typeInput = pop.querySelector('[data-cal-type]');
+    const parsedLabel = pop.querySelector('[data-cal-parsed]');
+
+    pop.querySelector('[data-cal-prev]').addEventListener('click', () => {
+      calState.viewMonth -= 1;
+      if (calState.viewMonth < 0) {
+        calState.viewMonth = 11;
+        calState.viewYear -= 1;
+      }
+      renderCalendarDays();
+    });
+
+    pop.querySelector('[data-cal-next]').addEventListener('click', () => {
+      calState.viewMonth += 1;
+      if (calState.viewMonth > 11) {
+        calState.viewMonth = 0;
+        calState.viewYear += 1;
+      }
+      renderCalendarDays();
+    });
+
+    monthSel.addEventListener('change', () => {
+      calState.viewMonth = Number(monthSel.value);
+      renderCalendarDays();
+    });
+
+    yearSel.addEventListener('change', () => {
+      calState.viewYear = Number(yearSel.value);
+      renderCalendarDays();
+    });
+
+    typeInput.addEventListener('input', () => {
+      const iso = parseFlexibleDate(typeInput.value);
       if (iso) {
-        statusBadge.textContent = `→ ${iso}`;
-        statusBadge.classList.add('is-ready');
+        parsedLabel.textContent = `→ ${iso}`;
+        parsedLabel.classList.add('is-ready');
       } else {
-        statusBadge.textContent = textInput.value.trim() ? 'Keep typing...' : 'DD/MM/YYYY';
-        statusBadge.classList.remove('is-ready');
+        parsedLabel.textContent = typeInput.value.trim() ? '...' : 'DD/MM';
+        parsedLabel.classList.remove('is-ready');
       }
     });
 
-    function commitTypedDate() {
-      const iso = parseFlexibleDate(textInput.value);
+    function commitTyped() {
+      const iso = parseFlexibleDate(typeInput.value);
       if (!iso) {
-        showToast('Use DD/MM/YYYY, YYYY-MM-DD, or "15 Aug 2030".', 'warning');
+        showToast('Enter a valid date like 25/12/2030 or 15 Aug 2030.', 'warning');
         return;
       }
-      setDateInputValue(inputEl, iso);
-      wrap.hidden = true;
-      onApplied();
+      if (calState.activeInput) {
+        setDateInputValue(calState.activeInput, iso);
+      }
+      closeCalendarPopover();
     }
 
-    textInput.addEventListener('keydown', (e) => {
+    pop.querySelector('[data-cal-apply]').addEventListener('click', commitTyped);
+    typeInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        commitTypedDate();
-      } else if (e.key === 'Escape') {
-        wrap.hidden = true;
-        onApplied();
+        commitTyped();
       }
     });
-    applyBtn.addEventListener('click', commitTypedDate);
 
-    wrap.append(textInput, statusBadge, applyBtn);
-    return { wrap, textInput };
+    document.addEventListener('click', (e) => {
+      if (!pop.hidden && !pop.contains(e.target) && e.target !== calState.activeTrigger && (!calState.activeTrigger || !calState.activeTrigger.contains(e.target))) {
+        closeCalendarPopover();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !pop.hidden) {
+        closeCalendarPopover();
+      }
+    });
+
+    return pop;
+  }
+
+  function renderCalendarDays() {
+    const pop = ensureCalendarPopover();
+    const monthSel = pop.querySelector('[data-cal-month]');
+    const yearSel = pop.querySelector('[data-cal-year]');
+    const daysHost = pop.querySelector('[data-cal-days]');
+    const footerHost = pop.querySelector('[data-cal-footer]');
+
+    const y = Math.min(2050, Math.max(1950, calState.viewYear));
+    calState.viewYear = y;
+    const m = calState.viewMonth;
+    monthSel.value = String(m);
+    yearSel.value = String(y);
+
+    const todayIso = getTodayIsoLocal();
+    const selectedIso = (calState.activeInput && calState.activeInput.value) || '';
+    const firstWeekday = new Date(Date.UTC(y, m, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const prevMonthLastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+    const cells = [];
+    for (let i = firstWeekday - 1; i >= 0; i -= 1) {
+      const d = prevMonthLastDay - i;
+      const prevM = m === 0 ? 11 : m - 1;
+      const prevY = m === 0 ? y - 1 : y;
+      cells.push({ iso: toIsoDateString(prevY, prevM + 1, d), day: d, outside: true });
+    }
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      cells.push({ iso: toIsoDateString(y, m + 1, d), day: d, outside: false });
+    }
+    while (cells.length < 42) {
+      const d = cells.length - (firstWeekday + daysInMonth) + 1;
+      const nextM = m === 11 ? 0 : m + 1;
+      const nextY = m === 11 ? y + 1 : y;
+      cells.push({ iso: toIsoDateString(nextY, nextM + 1, d), day: d, outside: true });
+    }
+
+    daysHost.innerHTML = cells
+      .map((cell) => {
+        const cls = [
+          'doc-cal-day',
+          cell.outside ? 'is-outside' : '',
+          cell.iso === todayIso ? 'is-today' : '',
+          cell.iso === selectedIso ? 'is-selected' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return `<button type="button" class="${cls}" data-pick-iso="${cell.iso}">${cell.day}</button>`;
+      })
+      .join('');
+
+    daysHost.querySelectorAll('[data-pick-iso]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const iso = btn.getAttribute('data-pick-iso');
+        if (calState.activeInput && iso) {
+          setDateInputValue(calState.activeInput, iso);
+        }
+        closeCalendarPopover();
+      });
+    });
+
+    const presets =
+      calState.activeRole === 'issue'
+        ? [
+            { label: 'Today', months: 0, accent: true },
+            { label: '-1 Yr', months: -12 },
+            { label: '-5 Yr', months: -60 },
+          ]
+        : [
+            { label: '+1 Yr', months: 12 },
+            { label: '+5 Yr', months: 60, accent: true },
+            { label: '+10 Yr', months: 120 },
+          ];
+
+    footerHost.innerHTML = `
+      <div class="date-chip-row">
+        ${presets
+          .map(
+            (p) =>
+              `<button type="button" class="date-chip ${p.accent ? 'date-chip--accent' : ''}" data-cal-preset="${p.months}">${p.label}</button>`
+          )
+          .join('')}
+      </div>
+      <button type="button" class="date-chip" data-cal-clear>Clear</button>
+    `;
+
+    footerHost.querySelectorAll('[data-cal-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const months = Number(btn.getAttribute('data-cal-preset'));
+        const base =
+          calState.activeRole === 'expiry' &&
+          calState.activePairRefs &&
+          calState.activePairRefs.issueEl &&
+          calState.activePairRefs.issueEl.value
+            ? calState.activePairRefs.issueEl.value
+            : getTodayIsoLocal();
+        if (calState.activeInput) {
+          setDateInputValue(calState.activeInput, addMonthsToIso(base, months));
+        }
+        closeCalendarPopover();
+      });
+    });
+
+    footerHost.querySelector('[data-cal-clear]').addEventListener('click', () => {
+      if (calState.activeInput) {
+        setDateInputValue(calState.activeInput, '');
+      }
+      closeCalendarPopover();
+    });
+  }
+
+  function openCalendarPopover(inputEl, triggerEl, role, pairRefs) {
+    const pop = ensureCalendarPopover();
+    if (!pop.hidden && calState.activeInput === inputEl) {
+      closeCalendarPopover();
+      return;
+    }
+
+    calState.activeInput = inputEl;
+    calState.activeTrigger = triggerEl;
+    calState.activeRole = role;
+    calState.activePairRefs = pairRefs;
+
+    const currentIso = parseFlexibleDate(inputEl.value) || getTodayIsoLocal();
+    const [y, m] = currentIso.split('-').map(Number);
+    calState.viewYear = y;
+    calState.viewMonth = m - 1;
+
+    const typeInput = pop.querySelector('[data-cal-type]');
+    const parsedLabel = pop.querySelector('[data-cal-parsed]');
+    typeInput.value = '';
+    parsedLabel.textContent = 'DD/MM';
+    parsedLabel.classList.remove('is-ready');
+
+    renderCalendarDays();
+    pop.hidden = false;
+    calState.backdrop.classList.add('is-open');
+
+    const rect = (inputEl.closest('.date-input-shell') || inputEl).getBoundingClientRect();
+    const popWidth = pop.offsetWidth || 316;
+    const popHeight = pop.offsetHeight || 360;
+    const left = Math.min(Math.max(12, rect.left), global.innerWidth - popWidth - 12);
+    const spaceBelow = global.innerHeight - rect.bottom;
+    const top =
+      spaceBelow >= popHeight + 12 || spaceBelow >= rect.top
+        ? Math.min(rect.bottom + 6, global.innerHeight - popHeight - 12)
+        : Math.max(12, rect.top - popHeight - 6);
+
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
   }
 
   function attachDateFieldEnhancer(inputEl, role, pairRefs) {
     if (!inputEl || inputEl.dataset.dateEnhanced === 'true') return;
     inputEl.dataset.dateEnhanced = 'true';
 
+    // Wrap input inside .date-input-shell with DocuAlert branded calendar button
+    const shell = document.createElement('div');
+    shell.className = 'date-input-shell';
+    inputEl.parentNode.insertBefore(shell, inputEl);
+    shell.appendChild(inputEl);
+
+    const calBtn = document.createElement('button');
+    calBtn.type = 'button';
+    calBtn.className = 'date-input-cal-btn';
+    calBtn.setAttribute('aria-label', 'Open DocuAlert calendar');
+    calBtn.innerHTML = CAL_ICON_SVG;
+    calBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      openCalendarPopover(inputEl, calBtn, role, pairRefs);
+    });
+    shell.appendChild(calBtn);
+
     const bar = document.createElement('div');
     bar.className = 'date-power-bar';
 
     const chipRow = document.createElement('div');
     chipRow.className = 'date-chip-row';
-
-    const quickTypeBtn = document.createElement('button');
-    quickTypeBtn.type = 'button';
-    quickTypeBtn.className = 'date-chip date-chip--type';
-    quickTypeBtn.textContent = 'Type DD/MM';
-
-    const quickBox = buildQuickTypeBox(inputEl, () => {
-      quickTypeBtn.classList.toggle('is-open', !quickBox.wrap.hidden);
-    });
-
-    quickTypeBtn.addEventListener('click', () => {
-      quickBox.wrap.hidden = !quickBox.wrap.hidden;
-      quickTypeBtn.classList.toggle('is-open', !quickBox.wrap.hidden);
-      if (!quickBox.wrap.hidden) {
-        quickBox.textInput.focus();
-      }
-    });
 
     if (role === 'issue') {
       [
@@ -584,8 +830,8 @@
       clearBtn.className = 'date-chip';
       clearBtn.textContent = 'Clear';
       clearBtn.addEventListener('click', () => setDateInputValue(inputEl, ''));
-      chipRow.append(quickTypeBtn, clearBtn);
-      bar.append(chipRow, quickBox.wrap);
+      chipRow.appendChild(clearBtn);
+      bar.appendChild(chipRow);
     } else {
       [
         { label: '+6 Mo', months: 6 },
@@ -604,12 +850,11 @@
         });
         chipRow.appendChild(btn);
       });
-      chipRow.appendChild(quickTypeBtn);
 
       const liveHint = document.createElement('span');
       liveHint.className = 'date-live-hint';
       pairRefs.liveHintEl = liveHint;
-      bar.append(chipRow, quickBox.wrap, liveHint);
+      bar.append(chipRow, liveHint);
     }
 
     // Paste flexible date directly into native date input (e.g. 25/12/2030 or 15 Aug 2030)
@@ -622,7 +867,7 @@
       }
     });
 
-    inputEl.insertAdjacentElement('afterend', bar);
+    shell.insertAdjacentElement('afterend', bar);
   }
 
   function updatePairLiveHint(pairRefs) {
