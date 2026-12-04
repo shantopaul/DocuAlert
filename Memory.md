@@ -124,6 +124,11 @@
 - Added swipeable quick expiry status pills (`#gallery-status-pills`) synced two-way with `#filter-status`, compact 2-column mobile `.filter-bar` with full-width search and `16px` touch controls, status top-accent bars on `.doc-card` (`doc-card--expired`, `doc-card--soon`, `doc-card--valid`), `.doc-card-decrypt-btn` brand CTA, and mobile-optimized viewer/modal sizing in `frontend/css/components.css`.
 - Verified `node --check frontend/js/gallery.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 312), all 47 `gallery.js` DOM bindings, and `200 OK` responses on `/gallery.html`, `/css/components.css`, and `/js/gallery.js` from `server.js`.
 
+### 2026-12-04 — Smart Reminders & SMS Audit UI/UX, Brand Color & Mobile Optimization (`feature/docualert`)
+- Added `.reminders-hero` with Deep Navy → Teal → Secure Emerald branding (`--hero-gradient`), live metrics (`#rem-stat-active`, `#rem-stat-high`, `#rem-stat-paused`, `#rem-stat-logs`), and prominent `Run Reminder Check Now` + `Alert Settings` actions in `frontend/reminders.html` and `frontend/js/reminders.js`.
+- Added mobile card stack (`#reminders-mobile-list`) synced with `#reminders-tbody` toggle/remove actions so phones avoid horizontal table scrolling, plus branded panel icons (`.reminder-panel-icon`), milestone pills (`#rem-smart-milestones`), `.btn-vault-submit`, `.watchlist-item--high` SMS audit accents, and responsive `.audit-filter-group` touch buttons in `frontend/css/components.css`.
+- Verified `node --check frontend/js/reminders.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 325), all 19 `reminders.js` DOM bindings, and `200 OK` responses on `/reminders.html`, `/css/components.css`, and `/js/reminders.js` from `server.js`.
+
 ---
 
 ## 4. Files Currently Being Worked On

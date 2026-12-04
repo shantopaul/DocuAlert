@@ -501,13 +501,21 @@
 }
 
 .watchlist-item {
-  padding: 14px;
+  position: relative;
+  padding: 14px 15px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
+  border-left: 3px solid var(--color-primary);
   background: var(--bg-app);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.watchlist-item--high {
+  border-left-color: var(--priority-high);
+  background: linear-gradient(135deg, var(--priority-high-bg) 0%, var(--bg-app) 45%);
 }
 
 .watchlist-top {
@@ -1677,6 +1685,48 @@
   font-size: 0.78rem;
   color: var(--text-primary);
   line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* Reminders Hero, Mobile Card Stack & Audit Toolbar */
+.reminders-hero {
+  gap: 14px;
+}
+
+.reminders-mobile-list {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.audit-filter-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reminder-panel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #0f3d5e 0%, #0b5a63 60%, #047857 100%);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.reminder-panel-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+[data-theme="dark"] .reminder-panel-icon {
+  background: linear-gradient(135deg, #10b981 0%, #2dd4bf 55%, #38bdf8 100%);
+  color: #042016;
 }
 
 .status-grid {
@@ -2187,6 +2237,34 @@
 
   .viewer-meta-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Reminders Mobile Enhancements */
+  #reminders-table-wrap {
+    display: none;
+  }
+
+  .reminders-mobile-list {
+    display: flex;
+  }
+
+  #add-reminder-form .form-select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  #add-reminder-form #rem-submit-btn {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  .audit-filter-group {
+    width: 100%;
+  }
+
+  .audit-filter-group .btn {
+    flex: 1 1 auto;
+    min-height: 38px;
   }
 }
 
