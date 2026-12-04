@@ -28,7 +28,7 @@ function resolveDesktopAsset(filename) {
 }
 
 const APP_ID = 'com.docualert.app';
-const LIVE_CLOUD_URL = 'https://docualert-7eym.onrender.com';
+const LIVE_CLOUD_URL = 'https://docualert.shantopaul.com';
 const DESKTOP_POLL_INTERVAL_MS = 30 * 1000; // 30 seconds
 const ICON_PATH = resolveDesktopAsset('icon.png');
 const WINDOW_ICON_PATH = resolveDesktopAsset(
@@ -371,7 +371,7 @@ function rebuildTrayMenu() {
       label: 'Vault Connection Mode',
       submenu: [
         {
-          label: 'Live Cloud Vault (Render)',
+          label: 'Live Cloud Vault (docualert.shantopaul.com)',
           type: 'radio',
           checked: activeMode === 'cloud',
           click: () => switchConnectionMode('cloud'),
@@ -483,7 +483,7 @@ async function connectAndLoad(modeOverride) {
   if (mainWindow && !mainWindow.isDestroyed() && process.env.DOCUALERT_ELECTRON_SMOKE !== '1') {
     const label =
       mode === 'cloud'
-        ? 'Connecting to DocuAlert Live Cloud Vault (https://docualert-7eym.onrender.com)...'
+        ? 'Connecting to DocuAlert Live Cloud Vault (https://docualert.shantopaul.com)...'
         : 'Starting local encrypted DocuAlert Vault...';
     await safeLoadUrl(
       buildStatusPageDataUrl({

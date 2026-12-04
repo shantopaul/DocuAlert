@@ -190,6 +190,9 @@
 - Published GitHub Release `v1.0.0` (`DocuAlert-Setup-1.0.0-win-x64.exe` & `DocuAlert-Portable-1.0.0-win-x64.exe`) and updated GitHub About description, live Render homepage URL, and topics.
 - Updated `README.md` bottom section (`13. Team Alpha & Academic Credits`) with DIU SE 235 / SE 236 course metadata, Instructor **Pranto Saha**, Section F1 / Batch 44, and all 5 Team Alpha members (IDs, `@diu.edu.bd` emails, and roles from `TeamAlpha_115_134_274_298_352.docx`).
 
+### 2026-12-04 — Custom Production Domain Migration (`https://docualert.shantopaul.com`)
+- Switched all production references, Electron desktop `LIVE_CLOUD_URL` & Tray Menu, `README.md` badges/links, `frontend/js/config.js` example, GitHub **About** homepage URL, and Release `v1.0.0` notes/installers exclusively to **`https://docualert.shantopaul.com`**.
+
 ---
 
 ## 4. Files Currently Being Worked On

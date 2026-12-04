@@ -8,13 +8,13 @@
 
 **Zero-Disk AES-256-GCM Encryption** · **Private Cloudflare R2** · **Cloudflare D1 SQLite** · **Web App + Windows Desktop Installer**
 
-[![Live Web App](https://img.shields.io/badge/Live_Demo-docualert--7eym.onrender.com-059669?style=for-the-badge&logo=render&logoColor=white)](https://docualert-7eym.onrender.com)
+[![Live Web App](https://img.shields.io/badge/Live_App-docualert.shantopaul.com-059669?style=for-the-badge&logo=cloudflare&logoColor=white)](https://docualert.shantopaul.com)
 [![Node.js](https://img.shields.io/badge/Node.js-18%20%2F%2020%2B-0f3d5e?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Electron Desktop](https://img.shields.io/badge/Desktop-Electron_JS-0f766e?style=for-the-badge&logo=electron&logoColor=white)](#9-windows-desktop-app--real-setup-installer)
 [![Cloudflare R2 & D1](https://img.shields.io/badge/Cloudflare-R2_%2B_D1_SQL-f38020?style=for-the-badge&logo=cloudflare&logoColor=white)](#4-technology-stack)
 [![Security](https://img.shields.io/badge/Cipher-AES--256--GCM-10b981?style=for-the-badge&logo=letsencrypt&logoColor=white)](#11-security-architecture-summary)
 
-[Live Web App](https://docualert-7eym.onrender.com) · [Features](#2-platform-capabilities) · [Architecture](#5-system-architecture--encryption-pipeline) · [REST API](#7-rest-api-reference) · [Windows Installer](#9-windows-desktop-app--real-setup-installer) · [Quick Start](#8-quick-start--local-setup)
+[Live Web App](https://docualert.shantopaul.com) · [Features](#2-platform-capabilities) · [Architecture](#5-system-architecture--encryption-pipeline) · [REST API](#7-rest-api-reference) · [Windows Installer](#9-windows-desktop-app--real-setup-installer) · [Quick Start](#8-quick-start--local-setup)
 
 </div>
 
@@ -245,14 +245,14 @@ Generated installers in `dist/`:
 - **Portable Executable:** `dist/DocuAlert-Portable-1.0.0-win-x64.exe` — single zero-install executable.
 
 **Desktop Capabilities:**
-- Automatically connects installed builds to the **Live Cloud Vault** (`https://docualert-7eym.onrender.com`) if no local `.env` is present, with a **System Tray → Vault Connection Mode** switcher (`Live Cloud Vault` vs `Local Embedded Server`).
+- Automatically connects installed builds to the **Live Cloud Vault** (`https://docualert.shantopaul.com`) if no local `.env` is present, with a **System Tray → Vault Connection Mode** switcher (`Live Cloud Vault` vs `Local Embedded Server`).
 - Minimizes cleanly to the **Windows System Tray**, syncing authenticated session tokens so background expiry scans raise native Windows Toast notifications.
 
 ---
 
 ## 10. Live Web Deployment (Render)
 
-Deployed live at **[https://docualert-7eym.onrender.com](https://docualert-7eym.onrender.com)** (Singapore region, Node runtime, `npm install --omit=dev` build, `npm start` command) backed by **Cloudflare R2** encrypted object storage and **Cloudflare D1** serverless SQLite.
+Deployed live at **[https://docualert.shantopaul.com](https://docualert.shantopaul.com)** (custom domain over Render Singapore Node runtime + **Cloudflare R2** encrypted object storage + **Cloudflare D1** serverless SQLite).
 
 ---
 
@@ -300,6 +300,6 @@ Deployed live at **[https://docualert-7eym.onrender.com](https://docualert-7eym.
 <div align="center">
 
 Built by **Team Alpha** · **Department of Software Engineering, Daffodil International University**  
-**[Live Web App](https://docualert-7eym.onrender.com)** · **[Latest Release v1.0.0](https://github.com/shantopaul/DocuAlert/releases/tag/v1.0.0)** · **[GitHub Repository](https://github.com/shantopaul/DocuAlert)**
+**[Live Web App](https://docualert.shantopaul.com)** · **[Latest Release v1.0.0](https://github.com/shantopaul/DocuAlert/releases/tag/v1.0.0)** · **[GitHub Repository](https://github.com/shantopaul/DocuAlert)**
 
 </div>

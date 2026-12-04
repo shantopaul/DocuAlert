@@ -4,7 +4,7 @@
  * Defaults to same-origin ("") so a single Render deployment or embedded Electron
  * Node.js server works automatically without hardcoded URLs.
  * If Frontend and Backend are deployed on separate domains, set:
- *   window.__DOCUALERT_API_BASE__ = 'https://docualert-api.onrender.com';
+ *   window.__DOCUALERT_API_BASE__ = 'https://docualert.shantopaul.com';
  * or store 'docualert_api_base' in localStorage.
  */
 (function initDocuAlertConfig(global) {
