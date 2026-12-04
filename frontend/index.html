@@ -125,7 +125,7 @@
 
             <button
               type="button"
-              class="btn btn-secondary btn-sm"
+              class="btn btn-secondary btn-sm topbar-hide-mobile"
               id="run-check-btn"
               title="Run reminder scheduler immediately"
             >
@@ -196,6 +196,50 @@
         </header>
 
         <main class="page-content">
+          <!-- Executive Brand Hero & Vault Health Bar -->
+          <section class="dashboard-hero" aria-label="Vault overview">
+            <div class="dashboard-hero-top">
+              <div class="dashboard-hero-copy">
+                <span class="dashboard-hero-kicker">
+                  <span class="dashboard-hero-kicker-dot" aria-hidden="true"></span>
+                  <span>AES-256-GCM • Private Cloudflare R2 • D1 SQLite</span>
+                </span>
+                <h2 class="dashboard-hero-title" id="hero-greeting">Your Encrypted Document Vault</h2>
+                <p class="dashboard-hero-sub" id="hero-summary-text">
+                  Monitor expiry timelines, renew critical records early, and stay protected with Email, Desktop &amp; High-Priority SMS alerts.
+                </p>
+              </div>
+              <div class="dashboard-hero-actions">
+                <a href="upload.html" class="btn btn-hero-primary">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  <span>Upload Document</span>
+                </a>
+                <button type="button" class="btn btn-hero-ghost" id="hero-run-check-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                  <span>Check Reminders</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="vault-health-strip">
+              <div class="vault-health-meta">
+                <span>Vault Compliance Health</span>
+                <span class="mono" id="vault-health-summary">Loading status...</span>
+              </div>
+              <div class="vault-health-bar" role="img" aria-label="Vault status distribution">
+                <span class="vault-health-seg vault-health-seg--valid" id="health-seg-valid" style="width: 100%;"></span>
+                <span class="vault-health-seg vault-health-seg--soon" id="health-seg-soon" style="width: 0%;"></span>
+                <span class="vault-health-seg vault-health-seg--expired" id="health-seg-expired" style="width: 0%;"></span>
+              </div>
+            </div>
+          </section>
+
           <!-- KPI Summary Grid -->
           <section class="kpi-grid" aria-label="Document expiry summary">
             <a href="#documents-panel" class="kpi-card" data-kpi-filter="All">
@@ -285,12 +329,22 @@
                   <h2>Expiry Radar</h2>
                   <span class="panel-subtitle">Soonest-expiring documents appear first</span>
                 </div>
-                <div class="badge-row" role="tablist" aria-label="Filter documents by status">
+                <div class="status-tabs-scroll" role="tablist" aria-label="Filter documents by status">
                   <button type="button" class="btn btn-primary btn-sm" data-status-tab="All">All</button>
                   <button type="button" class="btn btn-secondary btn-sm" data-status-tab="Expired">Expired</button>
                   <button type="button" class="btn btn-secondary btn-sm" data-status-tab="Expiring Soon">Expiring Soon</button>
                   <button type="button" class="btn btn-secondary btn-sm" data-status-tab="Valid">Valid</button>
                 </div>
+              </div>
+
+              <div class="radar-mobile-search">
+                <input
+                  type="search"
+                  id="mobile-search-input"
+                  class="form-input"
+                  placeholder="Search documents by name, type, or note..."
+                  aria-label="Search documents on mobile"
+                />
               </div>
 
               <div class="panel-body panel-body--flush">
@@ -317,6 +371,9 @@
                     </tbody>
                   </table>
                 </div>
+
+                <!-- Touch-friendly Mobile Document Cards (auto-shown <= 767px) -->
+                <div class="radar-mobile-list" id="dashboard-mobile-cards" aria-live="polite"></div>
               </div>
             </div>
 

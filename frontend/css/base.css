@@ -151,12 +151,12 @@ button {
   width: 38px;
   height: 38px;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--color-primary), var(--color-vault));
+  background: var(--brand-gradient);
   color: #ffffff;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 10px rgba(30, 64, 175, 0.24);
+  box-shadow: 0 4px 12px rgba(15, 61, 94, 0.28);
 }
 
 .brand-text {
@@ -253,7 +253,7 @@ button {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-full);
-  background: linear-gradient(135deg, var(--color-primary), var(--color-vault));
+  background: var(--brand-gradient);
   color: #ffffff;
   font-family: var(--font-display);
   font-size: 0.78rem;
@@ -531,24 +531,73 @@ button {
   }
 }
 
+/* Mobile Bottom Navigation (<= 767px only, <= 5 items for thumb-reach UX) */
+.mobile-bottom-nav {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-default);
+  box-shadow: 0 -6px 20px rgba(11, 25, 44, 0.08);
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+}
+
+.mobile-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 46px;
+  border-radius: var(--radius-md);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.mobile-nav-item svg {
+  width: 20px;
+  height: 20px;
+}
+
+.mobile-nav-item.is-active {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
 @media (max-width: 767px) {
   .topbar {
-    padding: 8px var(--space-3);
+    padding: 8px 12px;
+    gap: 8px;
   }
 
   .topbar-subtitle,
   .search-box,
-  .btn-upload-label {
-    display: none;
+  .btn-upload-label,
+  .topbar-hide-mobile {
+    display: none !important;
   }
 
   .page-content {
-    padding: var(--space-4) var(--space-3) var(--space-6);
-    gap: var(--space-4);
+    padding: 14px 12px calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 22px);
+    gap: 14px;
   }
 
+  /* 2x2 Compact KPI Grid so all 4 metrics fit cleanly above the fold on mobile */
   .kpi-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .mobile-bottom-nav {
+    display: grid;
   }
 }
 

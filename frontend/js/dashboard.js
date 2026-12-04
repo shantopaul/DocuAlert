@@ -25,12 +25,54 @@
   }
 
   function renderKpis(counts) {
-    document.getElementById('kpi-total').textContent = String(counts.total || 0);
-    document.getElementById('kpi-expired').textContent = String(counts.expired || 0);
-    document.getElementById('kpi-soon').textContent = String(counts.expiringSoon || 0);
-    document.getElementById('kpi-valid').textContent = String(counts.valid || 0);
+    const total = counts.total || 0;
+    const expired = counts.expired || 0;
+    const soon = counts.expiringSoon || 0;
+    const valid = counts.valid || 0;
+
+    document.getElementById('kpi-total').textContent = String(total);
+    document.getElementById('kpi-expired').textContent = String(expired);
+    document.getElementById('kpi-soon').textContent = String(soon);
+    document.getElementById('kpi-valid').textContent = String(valid);
     document.getElementById('kpi-sensitive-meta').textContent =
       `${counts.sensitive || 0} sensitive • AES-256 encrypted`;
+
+    // Update Executive Hero Vault Health Ratio Bar
+    const summaryEl = document.getElementById('vault-health-summary');
+    const validSeg = document.getElementById('health-seg-valid');
+    const soonSeg = document.getElementById('health-seg-soon');
+    const expSeg = document.getElementById('health-seg-expired');
+
+    if (total === 0) {
+      if (summaryEl) summaryEl.textContent = 'Ready — Upload your first document';
+      if (validSeg) validSeg.style.width = '100%';
+      if (soonSeg) soonSeg.style.width = '0%';
+      if (expSeg) expSeg.style.width = '0%';
+    } else {
+      const validPct = Math.round((valid / total) * 100);
+      const soonPct = Math.round((soon / total) * 100);
+      const expPct = Math.max(0, 100 - validPct - soonPct);
+
+      if (summaryEl) {
+        summaryEl.textContent = `${validPct}% Valid • ${soon} Expiring Soon • ${expired} Expired`;
+      }
+      if (validSeg) validSeg.style.width = `${validPct}%`;
+      if (soonSeg) soonSeg.style.width = `${soonPct}%`;
+      if (expSeg) expSeg.style.width = `${expPct}%`;
+    }
+  }
+
+  function updateHeroGreeting(user) {
+    const heading = document.getElementById('hero-greeting');
+    if (!heading) return;
+    const hour = new Date().getHours();
+    const part =
+      hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const firstName =
+      user && user.name ? String(user.name).trim().split(/\s+/)[0] : '';
+    heading.textContent = firstName
+      ? `${part}, ${firstName}`
+      : 'Your Encrypted Document Vault';
   }
 
   function renderExpiredBanner(expiredDocs) {
@@ -94,37 +136,36 @@
 
   function renderDocumentsTable() {
     const tbody = document.getElementById('dashboard-docs-tbody');
+    const mobileList = document.getElementById('dashboard-mobile-cards');
     const docs = getFilteredDocuments();
 
     if (docs.length === 0) {
       const isFiltered =
         state.activeStatusFilter !== 'All' || Boolean(state.searchQuery);
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="6">
-            <div class="empty-state">
-              <div class="empty-state-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                </svg>
-              </div>
-              <h3>${isFiltered ? 'No matching documents' : 'Your Encrypted Vault is Empty'}</h3>
-              <p>
-                ${
-                  isFiltered
-                    ? 'Try clearing the status filter or search query.'
-                    : 'Upload your Passport, NID, Driving License, or Certificates with mandatory AES-256 encryption to start tracking expiry alerts.'
-                }
-              </p>
-              ${
-                isFiltered
-                  ? ''
-                  : '<a href="upload.html" class="btn btn-primary btn-sm">Upload First Document</a>'
-              }
-            </div>
-          </td>
-        </tr>
+      const emptyMarkup = `
+        <div class="empty-state">
+          <div class="empty-state-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </div>
+          <h3>${isFiltered ? 'No matching documents' : 'Your Encrypted Vault is Empty'}</h3>
+          <p>
+            ${
+              isFiltered
+                ? 'Try clearing the status filter or search query.'
+                : 'Upload your Passport, NID, Driving License, or Certificates with mandatory AES-256 encryption to start tracking expiry alerts.'
+            }
+          </p>
+          ${
+            isFiltered
+              ? ''
+              : '<a href="upload.html" class="btn btn-primary btn-sm">Upload First Document</a>'
+          }
+        </div>
       `;
+      tbody.innerHTML = `<tr><td colspan="6">${emptyMarkup}</td></tr>`;
+      if (mobileList) mobileList.innerHTML = emptyMarkup;
       return;
     }
 
@@ -170,6 +211,50 @@
         `;
       })
       .join('');
+
+    if (mobileList) {
+      mobileList.innerHTML = docs
+        .map((doc) => {
+          const sensitiveBadge = doc.isSensitive
+            ? '<span class="badge badge-sensitive">Sensitive</span>'
+            : '';
+          const countdown = UI.formatCountdown(doc.daysRemaining, doc.status);
+          const expiryDisplay = doc.expiryDate ? doc.expiryDate : 'No Expiry';
+          const showRenew =
+            doc.status === 'Expired' || doc.status === 'Expiring Soon';
+
+          return `
+            <article class="radar-mobile-card">
+              <div class="radar-mobile-card-top">
+                <div style="min-width: 0;">
+                  <div class="radar-mobile-card-title">${UI.escapeHtml(doc.name)}</div>
+                  <div class="radar-mobile-card-sub">
+                    ${UI.escapeHtml(doc.documentType)} • ${UI.escapeHtml(doc.category)}
+                  </div>
+                </div>
+                ${UI.renderStatusBadge(doc.status)}
+              </div>
+
+              <div class="badge-row">
+                ${UI.renderPriorityBadge(doc.priority)}
+                ${sensitiveBadge}
+                <span class="badge badge-neutral mono">${UI.escapeHtml(expiryDisplay)}</span>
+                <span class="badge badge-neutral mono">${UI.escapeHtml(countdown)}</span>
+              </div>
+
+              <div class="radar-mobile-card-actions">
+                ${
+                  showRenew
+                    ? `<button type="button" class="btn btn-primary btn-sm" data-open-renew="${UI.escapeHtml(doc.id)}">Renew Now</button>`
+                    : ''
+                }
+                <a href="gallery.html?doc=${encodeURIComponent(doc.id)}" class="btn btn-secondary btn-sm">Decrypt &amp; View</a>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
   }
 
   function renderHighPriorityWatchlist(highDocs) {
@@ -258,14 +343,16 @@
 
   async function loadDashboard() {
     try {
-      const [dashboard, allDocuments] = await Promise.all([
+      const [dashboard, allDocuments, currentUser] = await Promise.all([
         API.getDashboard(),
         API.listDocuments(),
+        API.getCurrentUser().catch(() => null),
       ]);
 
       state.dashboard = dashboard;
       state.allDocuments = allDocuments || [];
 
+      updateHeroGreeting(currentUser);
       renderKpis(dashboard.counts || {});
       renderExpiredBanner(dashboard.expiredDocs || []);
       renderDocumentsTable();
@@ -293,13 +380,22 @@
       });
     });
 
-    // Topbar search input
+    // Topbar & mobile search inputs (kept in sync)
     const searchInput = document.getElementById('dashboard-search-input');
+    const mobileSearchInput = document.getElementById('mobile-search-input');
+    const handleSearch = (val, sourceEl) => {
+      state.searchQuery = val.trim();
+      if (searchInput && sourceEl !== searchInput) searchInput.value = val;
+      if (mobileSearchInput && sourceEl !== mobileSearchInput) {
+        mobileSearchInput.value = val;
+      }
+      renderDocumentsTable();
+    };
     if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        state.searchQuery = e.target.value.trim();
-        renderDocumentsTable();
-      });
+      searchInput.addEventListener('input', (e) => handleSearch(e.target.value, searchInput));
+    }
+    if (mobileSearchInput) {
+      mobileSearchInput.addEventListener('input', (e) => handleSearch(e.target.value, mobileSearchInput));
     }
 
     // Delegated Renew button clicks (Expired banner + Expiry Radar table)
@@ -359,28 +455,36 @@
       });
     }
 
-    // Manual Reminder Check CTA
-    const checkBtn = document.getElementById('run-check-btn');
-    if (checkBtn) {
-      checkBtn.addEventListener('click', async () => {
-        checkBtn.disabled = true;
-        try {
-          const result = await API.runReminderCheck();
-          await UI.refreshNotificationsBell();
-          const triggered = result.alertsTriggered || 0;
-          UI.showToast(
-            triggered > 0
-              ? `Reminder check complete: ${triggered} new alert${triggered === 1 ? '' : 's'} dispatched.`
-              : `Reminder check complete (${result.totalActiveReminders || 0} active). No new milestones due.`,
-            triggered > 0 ? 'success' : 'info'
-          );
-        } catch (err) {
-          UI.showToast(err.message || 'Reminder check failed.', 'error');
-        } finally {
-          checkBtn.disabled = false;
-        }
+    // Manual Reminder Check CTAs (Topbar + Executive Hero)
+    const checkBtns = [
+      document.getElementById('run-check-btn'),
+      document.getElementById('hero-run-check-btn'),
+    ].filter(Boolean);
+
+    const runCheckHandler = async () => {
+      checkBtns.forEach((b) => {
+        b.disabled = true;
       });
-    }
+      try {
+        const result = await API.runReminderCheck();
+        await UI.refreshNotificationsBell();
+        const triggered = result.alertsTriggered || 0;
+        UI.showToast(
+          triggered > 0
+            ? `Reminder check complete: ${triggered} new alert${triggered === 1 ? '' : 's'} dispatched.`
+            : `Reminder check complete (${result.totalActiveReminders || 0} active). No new milestones due.`,
+          triggered > 0 ? 'success' : 'info'
+        );
+      } catch (err) {
+        UI.showToast(err.message || 'Reminder check failed.', 'error');
+      } finally {
+        checkBtns.forEach((b) => {
+          b.disabled = false;
+        });
+      }
+    };
+
+    checkBtns.forEach((btn) => btn.addEventListener('click', runCheckHandler));
   }
 
   document.addEventListener('DOMContentLoaded', () => {
