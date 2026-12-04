@@ -75,12 +75,28 @@
     step3.classList.toggle('is-active', hasFile && detailsComplete);
   }
 
+  const DOC_NAME_PLACEHOLDERS = {
+    Passport: 'e.g., Personal e-Passport (BD)',
+    NID: 'e.g., National ID Smart Card',
+    'Driving License': 'e.g., Smart Driving License',
+    'Birth Certificate': 'e.g., Digital Birth Registration Certificate',
+    Certificate: 'e.g., University / Board Academic Certificate',
+    'Trade License': 'e.g., City Corporation Trade License 2026',
+    'Vehicle Document': 'e.g., Vehicle Registration / Tax Token',
+    Other: 'e.g., Insurance Policy, Lease Agreement, Tax Return',
+  };
+
   function syncTypeChips(docTypeValue) {
     document.querySelectorAll('#doc-type-chips .doc-type-chip').forEach((chip) => {
       const isMatch = chip.getAttribute('data-doc-type') === docTypeValue;
       chip.classList.toggle('is-active', isMatch);
       chip.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
     });
+
+    const nameInput = document.getElementById('doc-name');
+    if (nameInput && DOC_NAME_PLACEHOLDERS[docTypeValue]) {
+      nameInput.placeholder = DOC_NAME_PLACEHOLDERS[docTypeValue];
+    }
   }
 
   function clearSelectedFile() {

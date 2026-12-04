@@ -2015,6 +2015,139 @@
   box-shadow: 0 0 0 3px var(--color-primary-soft);
 }
 
+/* Smart Date Input Power Bar (1-Tap Presets, Flexible DD/MM Type & Live Preview) */
+.date-power-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.date-chip-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.date-chip {
+  min-height: 26px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.date-chip:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.date-chip--accent {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.date-chip--type {
+  font-family: var(--font-sans);
+  border-style: dashed;
+}
+
+.date-chip--type.is-open {
+  border-style: solid;
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.date-quick-type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  background: var(--bg-app);
+  border: 1px solid var(--color-primary-border);
+}
+
+.date-quick-type[hidden] {
+  display: none;
+}
+
+.date-quick-type input {
+  flex: 1 1 130px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.date-quick-type input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.date-quick-parsed {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.date-quick-parsed.is-ready {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.date-live-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.date-live-hint.is-valid {
+  color: var(--status-valid);
+}
+
+.date-live-hint.is-soon {
+  color: var(--status-soon);
+}
+
+.date-live-hint.is-expired,
+.date-live-hint.is-error {
+  color: var(--status-expired);
+}
+
+@media (max-width: 767px) {
+  .date-chip {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 0.74rem;
+  }
+
+  .date-quick-type input {
+    font-size: 16px;
+    min-height: 38px;
+  }
+}
+
 .settings-form-actions {
   display: flex;
   align-items: center;

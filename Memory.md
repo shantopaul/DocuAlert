@@ -145,6 +145,13 @@
 - Added live `Used` / `Free` storage progress bars to `frontend/upload.html` (`#upload-storage-card`, with client-side free-space check before upload) and `frontend/gallery.html` (`.hero-storage-strip`, plus per-document file size badges on cards), shared `DocuAlertUI.formatBytes()` in `frontend/js/ui.js`, `API.getStorageSummary()` in `frontend/js/api.js`, and updated `(max 20 MB)` in `frontend/index.html`.
 - Verified `GET /api/documents/storage`, `UPLOAD_LIMITS` (`20 MB` / `200 MB`), `node --check` on all edited JS files, CSS braces (`components.css`: 370), all DOM bindings (`upload.js`: 32, `gallery.js`: 57), and HTTP `200` on `/upload.html` and `/gallery.html`.
 
+### 2026-12-04 — Smart Date & Data Input Power-Bar Optimization (`feature/docualert`)
+- Added `initDatePowerBars()`, `parseFlexibleDate()`, `addMonthsToIso()`, and `refreshDatePowerBars()` in `frontend/js/ui.js` (auto-wired on shell init & modal open across Upload, Gallery Edit/Renew, and Dashboard Renew):
+  - **1-Tap Issue Presets:** `Today`, `-1 Yr`, `-5 Yr`, `Clear`, plus direct flexible paste & `Type DD/MM` inline parser (`DD/MM/YYYY`, `DD-MM-YYYY`, `DDMMYYYY`, `YYYY-MM-DD`, `15 Aug 2030`).
+  - **1-Tap Validity Presets & Live Countdown:** `+6 Mo`, `+1 Yr`, `+2 Yr`, `+5 Yr`, `+10 Yr` calculated automatically from `Issue Date` (or `Today`), paired with a live semantic countdown & date-range error hint (`Valid`, `Expiring soon`, `Expired`, `Expiry Date cannot be earlier than Issue Date`).
+- Added type-aware `DOC_NAME_PLACEHOLDERS` in `frontend/js/upload.js` and styled `.date-power-bar`, `.date-chip`, `.date-quick-type`, and `.date-live-hint` (with `16px` / `32px+` mobile touch styling) in `frontend/css/components.css`.
+- Verified `parseFlexibleDate` unit tests (including leap/invalid calendar guard), `node --check` on `ui.js` & `upload.js`, CSS braces (`components.css`: 390), and HTTP `200` on `/js/ui.js` & `/css/components.css`.
+
 ---
 
 ## 4. Files Currently Being Worked On

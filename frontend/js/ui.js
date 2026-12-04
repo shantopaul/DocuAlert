@@ -367,10 +367,362 @@
     }
   }
 
+  function getTodayIsoLocal() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function isValidIsoParts(year, month, day) {
+    if (year < 1900 || year > 2199 || month < 1 || month > 12 || day < 1 || day > 31) {
+      return false;
+    }
+    const dt = new Date(Date.UTC(year, month - 1, day));
+    return (
+      dt.getUTCFullYear() === year &&
+      dt.getUTCMonth() === month - 1 &&
+      dt.getUTCDate() === day
+    );
+  }
+
+  function toIsoDateString(year, month, day) {
+    return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  const MONTH_NAMES = {
+    jan: 1, january: 1,
+    feb: 2, february: 2,
+    mar: 3, march: 3,
+    apr: 4, april: 4,
+    may: 5,
+    jun: 6, june: 6,
+    jul: 7, july: 7,
+    aug: 8, august: 8,
+    sep: 9, sept: 9, september: 9,
+    oct: 10, october: 10,
+    nov: 11, november: 11,
+    dec: 12, december: 12,
+  };
+
+  /**
+   * Parses YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, DDMMYYYY, or "15 Aug 2030".
+   * Returns canonical YYYY-MM-DD string or null if invalid.
+   */
+  function parseFlexibleDate(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return null;
+
+    // 1. YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
+    let m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+    if (m) {
+      const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      return isValidIsoParts(y, mo, d) ? toIsoDateString(y, mo, d) : null;
+    }
+
+    // 2. DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY or DD MM YYYY
+    m = text.match(/^(\d{1,2})[-/.\s](\d{1,2})[-/.\s](\d{4})$/);
+    if (m) {
+      const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+      return isValidIsoParts(y, mo, d) ? toIsoDateString(y, mo, d) : null;
+    }
+
+    // 3. Compact 8 digits: YYYYMMDD or DDMMYYYY
+    m = text.match(/^(\d{8})$/);
+    if (m) {
+      const s = m[1];
+      const yFirst = Number(s.slice(0, 4));
+      if (yFirst >= 1900 && yFirst <= 2199) {
+        const mo = Number(s.slice(4, 6)), d = Number(s.slice(6, 8));
+        if (isValidIsoParts(yFirst, mo, d)) return toIsoDateString(yFirst, mo, d);
+      }
+      const d = Number(s.slice(0, 2)), mo = Number(s.slice(2, 4)), y = Number(s.slice(4, 8));
+      return isValidIsoParts(y, mo, d) ? toIsoDateString(y, mo, d) : null;
+    }
+
+    // 4. "15 Aug 2030" or "15 August, 2030"
+    m = text.match(/^(\d{1,2})\s+([a-zA-Z]+)[,\s]+(\d{4})$/);
+    if (m) {
+      const d = Number(m[1]), mo = MONTH_NAMES[m[2].toLowerCase()], y = Number(m[3]);
+      if (mo && isValidIsoParts(y, mo, d)) return toIsoDateString(y, mo, d);
+    }
+
+    // 5. "Aug 15 2030" or "August 15, 2030"
+    m = text.match(/^([a-zA-Z]+)\s+(\d{1,2})[,\s]+(\d{4})$/);
+    if (m) {
+      const mo = MONTH_NAMES[m[1].toLowerCase()], d = Number(m[2]), y = Number(m[3]);
+      if (mo && isValidIsoParts(y, mo, d)) return toIsoDateString(y, mo, d);
+    }
+
+    return null;
+  }
+
+  function addMonthsToIso(baseIso, deltaMonths) {
+    const parsed = parseFlexibleDate(baseIso) || getTodayIsoLocal();
+    const [y0, m0, d0] = parsed.split('-').map(Number);
+    const totalMonths = y0 * 12 + (m0 - 1) + deltaMonths;
+    const nextYear = Math.floor(totalMonths / 12);
+    const nextMonthZero = ((totalMonths % 12) + 12) % 12;
+    const daysInNextMonth = new Date(Date.UTC(nextYear, nextMonthZero + 1, 0)).getUTCDate();
+    const nextDay = Math.min(d0, daysInNextMonth);
+    return toIsoDateString(nextYear, nextMonthZero + 1, nextDay);
+  }
+
+  function setDateInputValue(inputEl, isoValue) {
+    if (!inputEl) return;
+    inputEl.value = isoValue || '';
+    inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+    inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function diffIsoDays(fromIso, toIso) {
+    const a = Date.parse(`${fromIso}T00:00:00Z`);
+    const b = Date.parse(`${toIso}T00:00:00Z`);
+    if (Number.isNaN(a) || Number.isNaN(b)) return null;
+    return Math.round((b - a) / 86400000);
+  }
+
+  function buildQuickTypeBox(inputEl, onApplied) {
+    const wrap = document.createElement('div');
+    wrap.className = 'date-quick-type';
+    wrap.hidden = true;
+
+    const textInput = document.createElement('input');
+    textInput.type = 'text';
+    textInput.placeholder = 'DD/MM/YYYY or 15 Aug 2030';
+    textInput.setAttribute('aria-label', 'Type or paste date flexibly');
+
+    const statusBadge = document.createElement('span');
+    statusBadge.className = 'date-quick-parsed';
+    statusBadge.textContent = 'Type date';
+
+    const applyBtn = document.createElement('button');
+    applyBtn.type = 'button';
+    applyBtn.className = 'date-chip date-chip--accent';
+    applyBtn.textContent = 'Apply';
+
+    textInput.addEventListener('input', () => {
+      const iso = parseFlexibleDate(textInput.value);
+      if (iso) {
+        statusBadge.textContent = `→ ${iso}`;
+        statusBadge.classList.add('is-ready');
+      } else {
+        statusBadge.textContent = textInput.value.trim() ? 'Keep typing...' : 'DD/MM/YYYY';
+        statusBadge.classList.remove('is-ready');
+      }
+    });
+
+    function commitTypedDate() {
+      const iso = parseFlexibleDate(textInput.value);
+      if (!iso) {
+        showToast('Use DD/MM/YYYY, YYYY-MM-DD, or "15 Aug 2030".', 'warning');
+        return;
+      }
+      setDateInputValue(inputEl, iso);
+      wrap.hidden = true;
+      onApplied();
+    }
+
+    textInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitTypedDate();
+      } else if (e.key === 'Escape') {
+        wrap.hidden = true;
+        onApplied();
+      }
+    });
+    applyBtn.addEventListener('click', commitTypedDate);
+
+    wrap.append(textInput, statusBadge, applyBtn);
+    return { wrap, textInput };
+  }
+
+  function attachDateFieldEnhancer(inputEl, role, pairRefs) {
+    if (!inputEl || inputEl.dataset.dateEnhanced === 'true') return;
+    inputEl.dataset.dateEnhanced = 'true';
+
+    const bar = document.createElement('div');
+    bar.className = 'date-power-bar';
+
+    const chipRow = document.createElement('div');
+    chipRow.className = 'date-chip-row';
+
+    const quickTypeBtn = document.createElement('button');
+    quickTypeBtn.type = 'button';
+    quickTypeBtn.className = 'date-chip date-chip--type';
+    quickTypeBtn.textContent = 'Type DD/MM';
+
+    const quickBox = buildQuickTypeBox(inputEl, () => {
+      quickTypeBtn.classList.toggle('is-open', !quickBox.wrap.hidden);
+    });
+
+    quickTypeBtn.addEventListener('click', () => {
+      quickBox.wrap.hidden = !quickBox.wrap.hidden;
+      quickTypeBtn.classList.toggle('is-open', !quickBox.wrap.hidden);
+      if (!quickBox.wrap.hidden) {
+        quickBox.textInput.focus();
+      }
+    });
+
+    if (role === 'issue') {
+      [
+        { label: 'Today', months: 0, accent: true },
+        { label: '-1 Yr', months: -12 },
+        { label: '-5 Yr', months: -60 },
+      ].forEach((preset) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `date-chip ${preset.accent ? 'date-chip--accent' : ''}`;
+        btn.textContent = preset.label;
+        btn.addEventListener('click', () => {
+          setDateInputValue(inputEl, addMonthsToIso(getTodayIsoLocal(), preset.months));
+        });
+        chipRow.appendChild(btn);
+      });
+
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'date-chip';
+      clearBtn.textContent = 'Clear';
+      clearBtn.addEventListener('click', () => setDateInputValue(inputEl, ''));
+      chipRow.append(quickTypeBtn, clearBtn);
+      bar.append(chipRow, quickBox.wrap);
+    } else {
+      [
+        { label: '+6 Mo', months: 6 },
+        { label: '+1 Yr', months: 12 },
+        { label: '+2 Yr', months: 24 },
+        { label: '+5 Yr', months: 60, accent: true },
+        { label: '+10 Yr', months: 120 },
+      ].forEach((preset) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `date-chip ${preset.accent ? 'date-chip--accent' : ''}`;
+        btn.textContent = preset.label;
+        btn.addEventListener('click', () => {
+          const base = (pairRefs.issueEl && pairRefs.issueEl.value) || getTodayIsoLocal();
+          setDateInputValue(inputEl, addMonthsToIso(base, preset.months));
+        });
+        chipRow.appendChild(btn);
+      });
+      chipRow.appendChild(quickTypeBtn);
+
+      const liveHint = document.createElement('span');
+      liveHint.className = 'date-live-hint';
+      pairRefs.liveHintEl = liveHint;
+      bar.append(chipRow, quickBox.wrap, liveHint);
+    }
+
+    // Paste flexible date directly into native date input (e.g. 25/12/2030 or 15 Aug 2030)
+    inputEl.addEventListener('paste', (e) => {
+      const pasted = e.clipboardData && e.clipboardData.getData('text');
+      const iso = parseFlexibleDate(pasted);
+      if (iso) {
+        e.preventDefault();
+        setDateInputValue(inputEl, iso);
+      }
+    });
+
+    inputEl.insertAdjacentElement('afterend', bar);
+  }
+
+  function updatePairLiveHint(pairRefs) {
+    const hintEl = pairRefs.liveHintEl;
+    if (!hintEl || !pairRefs.expiryEl) return;
+
+    const issueVal = pairRefs.issueEl ? pairRefs.issueEl.value : '';
+    const expiryVal = pairRefs.expiryEl.value;
+    hintEl.className = 'date-live-hint';
+
+    if (!expiryVal) {
+      hintEl.textContent = issueVal
+        ? 'Tap +1 Yr, +5 Yr, or +10 Yr above to calculate from Issue Date'
+        : 'Tap a validity preset or type DD/MM/YYYY for instant entry';
+      return;
+    }
+
+    if (issueVal && expiryVal < issueVal) {
+      hintEl.classList.add('is-error');
+      hintEl.textContent = 'Expiry Date cannot be earlier than Issue Date';
+      return;
+    }
+
+    const daysLeft = diffIsoDays(getTodayIsoLocal(), expiryVal);
+    if (daysLeft === null) return;
+
+    let statusText = '';
+    if (daysLeft < 0) {
+      hintEl.classList.add('is-expired');
+      statusText = `Expired ${Math.abs(daysLeft)}d ago`;
+    } else if (daysLeft === 0) {
+      hintEl.classList.add('is-soon');
+      statusText = 'Expires today';
+    } else if (daysLeft <= 30) {
+      hintEl.classList.add('is-soon');
+      statusText = `Expiring soon • ${daysLeft}d left`;
+    } else {
+      hintEl.classList.add('is-valid');
+      const yrs = daysLeft >= 365 ? ` (~${(daysLeft / 365.25).toFixed(1)} yrs)` : '';
+      statusText = `Valid • ${daysLeft}d left${yrs}`;
+    }
+
+    if (issueVal) {
+      const spanDays = diffIsoDays(issueVal, expiryVal);
+      if (spanDays !== null && spanDays >= 0) {
+        const spanYrs = (spanDays / 365.25).toFixed(1).replace(/\.0$/, '');
+        statusText += spanDays >= 365 ? ` • ${spanYrs} yr validity` : ` • ${spanDays}d validity`;
+      }
+    }
+
+    hintEl.textContent = statusText;
+  }
+
+  const registeredDatePairs = [];
+
+  function refreshDatePowerBars(scopeEl) {
+    registeredDatePairs.forEach((pairRefs) => {
+      if (!scopeEl || (pairRefs.expiryEl && scopeEl.contains(pairRefs.expiryEl))) {
+        updatePairLiveHint(pairRefs);
+      }
+    });
+  }
+
+  function initDatePowerBars() {
+    const specs = [
+      { issueId: 'doc-issue-date', expiryId: 'doc-expiry-date' },
+      { issueId: 'edit-issue-date', expiryId: 'edit-expiry-date' },
+      { issueId: 'gallery-renew-issue', expiryId: 'gallery-renew-expiry' },
+      { issueId: 'renew-issue-date', expiryId: 'renew-expiry-date' },
+    ];
+
+    specs.forEach(({ issueId, expiryId }) => {
+      const issueEl = document.getElementById(issueId);
+      const expiryEl = document.getElementById(expiryId);
+      if (!expiryEl && !issueEl) return;
+
+      const pairRefs = { issueEl, expiryEl, liveHintEl: null };
+      if (issueEl) {
+        attachDateFieldEnhancer(issueEl, 'issue', pairRefs);
+        ['input', 'change'].forEach((ev) =>
+          issueEl.addEventListener(ev, () => updatePairLiveHint(pairRefs))
+        );
+      }
+      if (expiryEl) {
+        attachDateFieldEnhancer(expiryEl, 'expiry', pairRefs);
+        ['input', 'change'].forEach((ev) =>
+          expiryEl.addEventListener(ev, () => updatePairLiveHint(pairRefs))
+        );
+      }
+
+      registeredDatePairs.push(pairRefs);
+      updatePairLiveHint(pairRefs);
+    });
+  }
+
   function openModal(modalId) {
     const backdrop = document.getElementById(modalId);
     if (!backdrop) return;
     backdrop.hidden = false;
+    refreshDatePowerBars(backdrop);
     const focusable = backdrop.querySelector('input, select, button, textarea');
     if (focusable) focusable.focus();
   }
@@ -535,6 +887,7 @@
     initTheme();
     initMobileDrawer();
     renderMobileBottomNav(activeNavKey);
+    initDatePowerBars();
 
     if (!enforceAuthGuard()) {
       return;
@@ -556,6 +909,8 @@
   global.DocuAlertUI = {
     escapeHtml,
     formatBytes,
+    parseFlexibleDate,
+    refreshDatePowerBars,
     initShell,
     showToast,
     formatCountdown,
