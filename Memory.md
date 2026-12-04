@@ -186,6 +186,10 @@
 - Redesigned `README.md` with a centered SVG brand hero (`frontend/assets/logo.svg`), Shields.io status badges (`Live Demo`, `Node.js`, `Electron JS`, `Cloudflare R2 + D1`, `AES-256-GCM`), GitHub-native Mermaid encryption/architecture pipeline, updated project folder tree, collapsible 28-endpoint REST API & `.env` tables, `20 MB` / `200 MB` quota specs, custom calendar/viewer UX highlights, and real NSIS Windows Setup Installer (`DocuAlert-Setup-1.0.0-win-x64.exe`) instructions.
 - Verified all 7 relative file references, all 8 GitHub heading anchors, and Mermaid syntax.
 
+### 2026-12-04 — Team Alpha Academic Credits Section in `README.md` & Release `v1.0.0` (`main` + `feature/docualert`)
+- Published GitHub Release `v1.0.0` (`DocuAlert-Setup-1.0.0-win-x64.exe` & `DocuAlert-Portable-1.0.0-win-x64.exe`) and updated GitHub About description, live Render homepage URL, and topics.
+- Updated `README.md` bottom section (`13. Team Alpha & Academic Credits`) with DIU SE 235 / SE 236 course metadata, Instructor **Pranto Saha**, Section F1 / Batch 44, and all 5 Team Alpha members (IDs, `@diu.edu.bd` emails, and roles from `TeamAlpha_115_134_274_298_352.docx`).
+
 ---
 
 ## 4. Files Currently Being Worked On
