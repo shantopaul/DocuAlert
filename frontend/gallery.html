@@ -129,11 +129,52 @@
               </svg>
             </button>
 
-            <a href="upload.html" class="btn btn-primary">+ Upload Document</a>
+            <a href="upload.html" class="btn btn-primary topbar-hide-mobile">+ Upload Document</a>
           </div>
         </header>
 
         <main class="page-content">
+          <!-- Branded Vault Hero -->
+          <section class="dashboard-hero gallery-hero" aria-label="Encrypted Vault Overview">
+            <div class="dashboard-hero-top">
+              <div class="dashboard-hero-copy">
+                <span class="dashboard-hero-kicker">
+                  <span class="dashboard-hero-kicker-dot" aria-hidden="true"></span>
+                  AES-256-GCM Ciphertext • Private Cloudflare R2
+                </span>
+                <h2 class="dashboard-hero-title">Private Encrypted Vault</h2>
+                <p class="dashboard-hero-sub">
+                  Sensitive identity records remain masked behind a privacy shield until you explicitly decrypt them on demand.
+                </p>
+              </div>
+              <div class="dashboard-hero-actions">
+                <button type="button" class="btn btn-hero-ghost" id="hero-sensitive-toggle-btn" aria-pressed="false">
+                  Sensitive Only
+                </button>
+                <a href="upload.html" class="btn btn-hero-primary">+ Upload Document</a>
+              </div>
+            </div>
+
+            <div class="gallery-hero-stats" aria-label="Vault document counts">
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">In Vault</span>
+                <span class="gallery-stat-value" id="gallery-stat-total">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Sensitive</span>
+                <span class="gallery-stat-value" id="gallery-stat-sensitive">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Expiring Soon</span>
+                <span class="gallery-stat-value" id="gallery-stat-soon">—</span>
+              </div>
+              <div class="gallery-stat-pill">
+                <span class="gallery-stat-label">Expired</span>
+                <span class="gallery-stat-value" id="gallery-stat-expired">—</span>
+              </div>
+            </div>
+          </section>
+
           <!-- Multi-Facet Filter Bar -->
           <section class="filter-bar" aria-label="Filter encrypted gallery">
             <input
@@ -172,9 +213,17 @@
             </select>
           </section>
 
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-            <span class="panel-subtitle" id="gallery-result-count">Loading encrypted vault...</span>
-            <button type="button" class="btn btn-ghost btn-sm" id="reset-filters-btn">Reset Filters</button>
+          <div class="gallery-toolbar">
+            <div class="gallery-status-pills" id="gallery-status-pills" role="group" aria-label="Quick expiry status filter">
+              <button type="button" class="gallery-status-pill is-active" data-status-pill="All" aria-pressed="true">All</button>
+              <button type="button" class="gallery-status-pill" data-status-pill="Expiring Soon" aria-pressed="false">Expiring Soon</button>
+              <button type="button" class="gallery-status-pill" data-status-pill="Expired" aria-pressed="false">Expired</button>
+              <button type="button" class="gallery-status-pill" data-status-pill="Valid" aria-pressed="false">Valid</button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="panel-subtitle" id="gallery-result-count">Loading encrypted vault...</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="reset-filters-btn">Reset Filters</button>
+            </div>
           </div>
 
           <!-- Encrypted Gallery Grid -->

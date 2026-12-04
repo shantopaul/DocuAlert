@@ -119,6 +119,11 @@
 - Added quick one-tap Document Type preset chips (`#doc-type-chips`) synced two-way with `#doc-type` and horizontal mobile chip scrolling, enhanced `.choice-card` radio indicators (`min-height: 60px`), WCAG-checked `.btn-vault-submit` brand gradient button, `16px` mobile inputs to avoid auto-zoom, and full-width stacked mobile submit bar above `.mobile-bottom-nav`.
 - Verified `node --check frontend/js/upload.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 275), all 26 `upload.js` DOM bindings, and `200 OK` responses on `/upload.html`, `/css/components.css`, and `/js/upload.js` from `server.js`.
 
+### 2026-12-04 — Secure Gallery UI/UX, Brand Color & Mobile Optimization (`feature/docualert`)
+- Added `.gallery-hero` with Deep Navy → Teal → Secure Emerald branding (`--hero-gradient`), live vault metrics (`#gallery-stat-total`, `#gallery-stat-sensitive`, `#gallery-stat-soon`, `#gallery-stat-expired`), and one-tap `Sensitive Only` toggle (`#hero-sensitive-toggle-btn`) in `frontend/gallery.html` and `frontend/js/gallery.js`.
+- Added swipeable quick expiry status pills (`#gallery-status-pills`) synced two-way with `#filter-status`, compact 2-column mobile `.filter-bar` with full-width search and `16px` touch controls, status top-accent bars on `.doc-card` (`doc-card--expired`, `doc-card--soon`, `doc-card--valid`), `.doc-card-decrypt-btn` brand CTA, and mobile-optimized viewer/modal sizing in `frontend/css/components.css`.
+- Verified `node --check frontend/js/gallery.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 312), all 47 `gallery.js` DOM bindings, and `200 OK` responses on `/gallery.html`, `/css/components.css`, and `/js/gallery.js` from `server.js`.
+
 ---
 
 ## 4. Files Currently Being Worked On

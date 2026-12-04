@@ -11,11 +11,63 @@
 
   const state = {
     documents: [],
+    vaultTotals: null,
     activeDoc: null,
     pendingDeleteId: null,
     pendingUnlockDocId: null,
     activeBlobUrl: null,
   };
+
+  function getStatusCardClass(status) {
+    if (status === 'Expired') return 'doc-card--expired';
+    if (status === 'Expiring Soon') return 'doc-card--soon';
+    return 'doc-card--valid';
+  }
+
+  function updateGalleryHeroStats(docs, filters) {
+    const isUnfiltered =
+      !filters.q &&
+      filters.status === 'All' &&
+      filters.category === 'All' &&
+      filters.priority === 'All' &&
+      filters.sensitive === 'All';
+
+    if (isUnfiltered || !state.vaultTotals) {
+      state.vaultTotals = {
+        total: docs.length,
+        sensitive: docs.filter((d) => d.isSensitive).length,
+        soon: docs.filter((d) => d.status === 'Expiring Soon').length,
+        expired: docs.filter((d) => d.status === 'Expired').length,
+      };
+    }
+
+    const stats = state.vaultTotals;
+    const totalEl = document.getElementById('gallery-stat-total');
+    const sensEl = document.getElementById('gallery-stat-sensitive');
+    const soonEl = document.getElementById('gallery-stat-soon');
+    const expEl = document.getElementById('gallery-stat-expired');
+    if (totalEl) totalEl.textContent = String(stats.total);
+    if (sensEl) sensEl.textContent = String(stats.sensitive);
+    if (soonEl) soonEl.textContent = String(stats.soon);
+    if (expEl) expEl.textContent = String(stats.expired);
+  }
+
+  function syncGalleryFilterControls() {
+    const statusVal = document.getElementById('filter-status')?.value || 'All';
+    document.querySelectorAll('#gallery-status-pills .gallery-status-pill').forEach((pill) => {
+      const active = pill.getAttribute('data-status-pill') === statusVal;
+      pill.classList.toggle('is-active', active);
+      pill.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    const sensVal = document.getElementById('filter-sensitive')?.value || 'All';
+    const sensBtn = document.getElementById('hero-sensitive-toggle-btn');
+    if (sensBtn) {
+      const onlySensitive = sensVal === 'true';
+      sensBtn.setAttribute('aria-pressed', onlySensitive ? 'true' : 'false');
+      sensBtn.textContent = onlySensitive ? 'Showing Sensitive Only' : 'Sensitive Only';
+    }
+  }
 
   function getTodayIso() {
     const d = new Date();
@@ -62,9 +114,10 @@
           ? 'Sensitive • AES-256 Masked • Click to Decrypt'
           : 'AES-256 Encrypted in R2 • Click to Decrypt';
         const countdown = UI.formatCountdown(doc.daysRemaining, doc.status);
+        const cardStatusCls = getStatusCardClass(doc.status);
 
         return `
-          <article class="doc-card">
+          <article class="doc-card ${cardStatusCls}">
             <div class="doc-card-thumb ${sensitiveCls}" data-open-viewer="${UI.escapeHtml(doc.id)}" role="button" tabindex="0">
               <div class="doc-card-shield" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -101,7 +154,7 @@
             </div>
 
             <div class="doc-card-footer">
-              <button type="button" class="btn btn-primary btn-sm" data-open-viewer="${UI.escapeHtml(doc.id)}">
+              <button type="button" class="btn doc-card-decrypt-btn btn-sm" data-open-viewer="${UI.escapeHtml(doc.id)}">
                 Decrypt &amp; View
               </button>
               <div class="badge-row">
@@ -124,8 +177,11 @@
       sensitive: document.getElementById('filter-sensitive').value,
     };
 
+    syncGalleryFilterControls();
+
     try {
       state.documents = (await API.listDocuments(filters)) || [];
+      updateGalleryHeroStats(state.documents, filters);
       renderGallery();
     } catch (err) {
       UI.showToast(err.message || 'Failed to load secure gallery.', 'error');
@@ -259,10 +315,31 @@
       }
     });
 
-    // Filters
+    // Filters & Hero Quick Toggles
     ['filter-status', 'filter-category', 'filter-priority', 'filter-sensitive'].forEach((id) => {
       document.getElementById(id).addEventListener('change', loadGallery);
     });
+
+    document.querySelectorAll('#gallery-status-pills .gallery-status-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const nextStatus = pill.getAttribute('data-status-pill') || 'All';
+        const statusSelect = document.getElementById('filter-status');
+        if (statusSelect) {
+          statusSelect.value = nextStatus;
+          loadGallery();
+        }
+      });
+    });
+
+    const heroSensitiveBtn = document.getElementById('hero-sensitive-toggle-btn');
+    if (heroSensitiveBtn) {
+      heroSensitiveBtn.addEventListener('click', () => {
+        const sensSelect = document.getElementById('filter-sensitive');
+        if (!sensSelect) return;
+        sensSelect.value = sensSelect.value === 'true' ? 'All' : 'true';
+        loadGallery();
+      });
+    }
 
     let searchDebounce;
     document.getElementById('gallery-search').addEventListener('input', () => {
