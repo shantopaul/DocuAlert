@@ -1141,6 +1141,12 @@
     if (logoutBtn) {
       logoutBtn.addEventListener('click', async () => {
         logoutBtn.disabled = true;
+        if (
+          global.docuAlertDesktop &&
+          typeof global.docuAlertDesktop.setSessionToken === 'function'
+        ) {
+          global.docuAlertDesktop.setSessionToken('');
+        }
         await global.DocuAlertAPI.logout();
         global.location.replace('login.html');
       });
@@ -1155,10 +1161,23 @@
       (global.location.search || '');
 
     if (!token) {
+      if (
+        global.docuAlertDesktop &&
+        typeof global.docuAlertDesktop.setSessionToken === 'function'
+      ) {
+        global.docuAlertDesktop.setSessionToken('');
+      }
       global.location.replace(
         `login.html?next=${encodeURIComponent(currentFile)}`
       );
       return false;
+    }
+
+    if (
+      global.docuAlertDesktop &&
+      typeof global.docuAlertDesktop.setSessionToken === 'function'
+    ) {
+      global.docuAlertDesktop.setSessionToken(token);
     }
 
     global.DocuAlertAPI.getCurrentUser()
@@ -1166,6 +1185,12 @@
         renderSidebarAccount(user);
       })
       .catch(() => {
+        if (
+          global.docuAlertDesktop &&
+          typeof global.docuAlertDesktop.setSessionToken === 'function'
+        ) {
+          global.docuAlertDesktop.setSessionToken('');
+        }
         global.DocuAlertAPI.clearAuthToken();
         global.location.replace(
           `login.html?next=${encodeURIComponent(currentFile)}`

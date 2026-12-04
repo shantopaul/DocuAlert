@@ -175,6 +175,13 @@
 - Built portable Windows binary via `npm run build:win` producing `dist/DocuAlert-1.0.0-win-x64.exe` (~111.6 MB) and `dist/win-unpacked/DocuAlert.exe`.
 - Verified Electron dev smoke test (`npx electron desktop/main.js`) and live packaged smoke tests on BOTH `dist/win-unpacked/DocuAlert.exe` (`EXIT=0`) and standalone `dist/DocuAlert-1.0.0-win-x64.exe` (`EXIT=0`, `healthStatus: "ok"`, `logoStatus: 200`, `iconExists: true`, `pngIconExists: true`, `isPackaged: true`).
 
+### 2026-12-04 — Real NSIS Windows Installer & Live Cloud/Local Desktop App (`feature/docualert`)
+- Added `nsis` Windows Installer target alongside `portable` in `package.json` (`oneClick: false`, `allowToChangeInstallationDirectory: true`, Desktop & Start Menu shortcuts, DocuAlert `icon.ico` for installer/uninstaller/header, producing `dist/DocuAlert-Setup-1.0.0-win-x64.exe` and `dist/DocuAlert-Portable-1.0.0-win-x64.exe`).
+- Upgraded `desktop/main.js`, `desktop/preload.js`, and `frontend/js/ui.js` into a full production desktop app:
+  - Added automatic Cloud/Local Vault mode manager (`https://docualert-7eym.onrender.com` default when installed without local `.env`, or Local Embedded Server) with Tray Menu `Vault Connection Mode` switcher persisted in `desktop-prefs.json`, branded Connecting/Offline fallback screen (`Retry Connection` / `Use Local Offline Vault`), and `safeLoadUrl()` handling Chromium `ERR_ABORTED` cleanly on unauthenticated `index.html` → `login.html` redirects.
+  - Wired authenticated `docuAlertDesktop.setSessionToken(...)` sync between renderer (`ui.js`) and main process (`desktop/main.js`) so background tray polling and manual checks fire native Windows Toast notifications.
+- Verified packaged binaries in BOTH modes (`dist/win-unpacked/DocuAlert.exe` Local `EXIT=0` + Cloud `EXIT=0`, plus `dist/DocuAlert-Portable-1.0.0-win-x64.exe` `EXIT=0`, `isPackaged: true`, `healthStatus: "ok"`, `iconExists: true`).
+
 ---
 
 ## 4. Files Currently Being Worked On
