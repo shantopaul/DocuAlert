@@ -184,6 +184,7 @@
     }
 
     UI.renderPagination(paginationEl, meta, {
+      alwaysShow: true,
       itemLabel: 'reminders',
       pageSizeOptions: [6, 12, 24],
       onPageChange: (nextPage) => {

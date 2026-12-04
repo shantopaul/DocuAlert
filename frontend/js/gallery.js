@@ -60,22 +60,39 @@
     const pctEl = document.getElementById('gallery-storage-pct');
     const fillEl = document.getElementById('gallery-storage-fill');
     const barEl = document.getElementById('gallery-storage-progressbar');
-    if (!usedEl || !API.getStorageSummary) return;
+    if (!usedEl) return;
 
+    const maxBytes = 200 * 1024 * 1024;
+    let s = null;
     try {
-      const s = await API.getStorageSummary();
-      const pct = Math.max(0, Math.min(100, Number(s.usedPercent) || 0));
-      usedEl.textContent = UI.formatBytes(s.usedBytes);
-      if (freeEl) freeEl.textContent = `${UI.formatBytes(s.freeBytes)} available`;
-      if (pctEl) pctEl.textContent = `${pct}%`;
-      if (barEl) barEl.setAttribute('aria-valuenow', String(Math.round((s.usedBytes || 0) / (1024 * 1024))));
-      if (fillEl) {
-        fillEl.style.width = `${pct}%`;
-        fillEl.classList.toggle('vault-storage-fill--warn', pct >= 75 && pct < 90);
-        fillEl.classList.toggle('vault-storage-fill--danger', pct >= 90);
+      if (API.getStorageSummary) {
+        s = await API.getStorageSummary();
       }
     } catch (_) {
-      // Ignore offline storage banner error
+      s = null;
+    }
+
+    if (!s) {
+      try {
+        const allDocs = (await API.listDocuments()) || state.documents || [];
+        const usedBytes = allDocs.reduce((sum, d) => sum + Math.max(0, Number(d.fileSize) || 0), 0);
+        const freeBytes = Math.max(0, maxBytes - usedBytes);
+        const usedPercent = Math.min(100, Number(((usedBytes / maxBytes) * 100).toFixed(1)));
+        s = { usedBytes, maxBytes, freeBytes, usedPercent };
+      } catch (_) {
+        return;
+      }
+    }
+
+    const pct = Math.max(0, Math.min(100, Number(s.usedPercent) || 0));
+    usedEl.textContent = UI.formatBytes(s.usedBytes);
+    if (freeEl) freeEl.textContent = `${UI.formatBytes(s.freeBytes)} available`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (barEl) barEl.setAttribute('aria-valuenow', String(Math.round((s.usedBytes || 0) / (1024 * 1024))));
+    if (fillEl) {
+      fillEl.style.width = `${pct}%`;
+      fillEl.classList.toggle('vault-storage-fill--warn', pct >= 75 && pct < 90);
+      fillEl.classList.toggle('vault-storage-fill--danger', pct >= 90);
     }
   }
 
@@ -204,6 +221,7 @@
       .join('');
 
     UI.renderPagination(paginationEl, meta, {
+      alwaysShow: true,
       itemLabel: 'documents',
       pageSizeOptions: [6, 9, 18],
       onPageChange: (nextPage) => {

@@ -25,24 +25,42 @@
     const usedEl = document.getElementById('upload-storage-used');
     const freeEl = document.getElementById('upload-storage-free');
     const filesEl = document.getElementById('upload-storage-files');
-    if (!badgeEl || !API.getStorageSummary) return;
+    if (!badgeEl) return;
 
+    const maxBytes = 200 * 1024 * 1024;
+    let s = null;
     try {
-      const s = await API.getStorageSummary();
-      storageSummary = s;
-      const pct = Math.max(0, Math.min(100, Number(s.usedPercent) || 0));
-      badgeEl.textContent = `${UI.formatBytes(s.usedBytes)} / ${s.maxTotalStorageLabel || '200 MB'} (${pct}%)`;
-      if (usedEl) usedEl.textContent = UI.formatBytes(s.usedBytes);
-      if (freeEl) freeEl.textContent = `${UI.formatBytes(s.freeBytes)} available`;
-      if (filesEl) filesEl.textContent = String(s.fileCount || 0);
-      if (barEl) barEl.setAttribute('aria-valuenow', String(Math.round((s.usedBytes || 0) / (1024 * 1024))));
-      if (fillEl) {
-        fillEl.style.width = `${pct}%`;
-        fillEl.classList.toggle('vault-storage-fill--warn', pct >= 75 && pct < 90);
-        fillEl.classList.toggle('vault-storage-fill--danger', pct >= 90);
+      if (API.getStorageSummary) {
+        s = await API.getStorageSummary();
       }
     } catch (_) {
-      badgeEl.textContent = '200 MB limit';
+      s = null;
+    }
+
+    if (!s) {
+      try {
+        const allDocs = (await API.listDocuments()) || [];
+        const usedBytes = allDocs.reduce((sum, d) => sum + Math.max(0, Number(d.fileSize) || 0), 0);
+        const freeBytes = Math.max(0, maxBytes - usedBytes);
+        const usedPercent = Math.min(100, Number(((usedBytes / maxBytes) * 100).toFixed(1)));
+        s = { usedBytes, maxBytes, freeBytes, usedPercent, fileCount: allDocs.length, maxTotalStorageLabel: '200 MB' };
+      } catch (_) {
+        badgeEl.textContent = '200 MB limit';
+        return;
+      }
+    }
+
+    storageSummary = s;
+    const pct = Math.max(0, Math.min(100, Number(s.usedPercent) || 0));
+    badgeEl.textContent = `${UI.formatBytes(s.usedBytes)} / ${s.maxTotalStorageLabel || '200 MB'} (${pct}%)`;
+    if (usedEl) usedEl.textContent = UI.formatBytes(s.usedBytes);
+    if (freeEl) freeEl.textContent = `${UI.formatBytes(s.freeBytes)} available`;
+    if (filesEl) filesEl.textContent = String(s.fileCount || 0);
+    if (barEl) barEl.setAttribute('aria-valuenow', String(Math.round((s.usedBytes || 0) / (1024 * 1024))));
+    if (fillEl) {
+      fillEl.style.width = `${pct}%`;
+      fillEl.classList.toggle('vault-storage-fill--warn', pct >= 75 && pct < 90);
+      fillEl.classList.toggle('vault-storage-fill--danger', pct >= 90);
     }
   }
 
