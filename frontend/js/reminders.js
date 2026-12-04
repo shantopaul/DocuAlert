@@ -12,6 +12,10 @@
     reminders: [],
     notifications: [],
     auditFilter: 'All',
+    remindersPage: 1,
+    remindersPageSize: 6,
+    auditPage: 1,
+    auditPageSize: 5,
   };
 
   function renderDocumentOptions() {
@@ -53,11 +57,16 @@
   function renderRemindersTable() {
     const tbody = document.getElementById('reminders-tbody');
     const mobileList = document.getElementById('reminders-mobile-list');
+    const paginationEl = document.getElementById('reminders-pagination-bar');
     const countBadge = document.getElementById('reminders-count-badge');
     const activeCount = state.reminders.filter((r) => r.enabled !== false).length;
     countBadge.textContent = `${activeCount} Active`;
 
     if (state.reminders.length === 0) {
+      if (paginationEl) {
+        paginationEl.hidden = true;
+        paginationEl.innerHTML = '';
+      }
       tbody.innerHTML = `
         <tr>
           <td colspan="5">
@@ -79,7 +88,10 @@
       return;
     }
 
-    tbody.innerHTML = state.reminders
+    const meta = UI.paginate(state.reminders, state.remindersPage, state.remindersPageSize);
+    state.remindersPage = meta.page;
+
+    tbody.innerHTML = meta.slice
       .map((rem) => {
         const countdown = UI.formatCountdown(rem.daysRemaining, rem.status);
         const isPaused = rem.enabled === false;
@@ -126,7 +138,7 @@
       .join('');
 
     if (mobileList) {
-      mobileList.innerHTML = state.reminders
+      mobileList.innerHTML = meta.slice
         .map((rem) => {
           const countdown = UI.formatCountdown(rem.daysRemaining, rem.status);
           const isPaused = rem.enabled === false;
@@ -170,10 +182,25 @@
         })
         .join('');
     }
+
+    UI.renderPagination(paginationEl, meta, {
+      itemLabel: 'reminders',
+      pageSizeOptions: [6, 12, 24],
+      onPageChange: (nextPage) => {
+        state.remindersPage = nextPage;
+        renderRemindersTable();
+      },
+      onPageSizeChange: (nextSize) => {
+        state.remindersPageSize = nextSize;
+        state.remindersPage = 1;
+        renderRemindersTable();
+      },
+    });
   }
 
   function renderAuditLog() {
     const listEl = document.getElementById('audit-log-list');
+    const paginationEl = document.getElementById('audit-pagination-bar');
     let items = [...state.notifications];
 
     if (state.auditFilter === 'High') {
@@ -181,6 +208,10 @@
     }
 
     if (items.length === 0) {
+      if (paginationEl) {
+        paginationEl.hidden = true;
+        paginationEl.innerHTML = '';
+      }
       listEl.innerHTML = `
         <div class="empty-state" style="padding: 24px;">
           <p>No notifications recorded yet. Click "Run Reminder Check Now" or send a Test Alert from Settings to verify Email &amp; High-Priority SMS logging.</p>
@@ -189,7 +220,10 @@
       return;
     }
 
-    listEl.innerHTML = items
+    const meta = UI.paginate(items, state.auditPage, state.auditPageSize);
+    state.auditPage = meta.page;
+
+    listEl.innerHTML = meta.slice
       .map((n) => {
         const sms = n.channels && n.channels.sms;
         const showSmsPayload =
@@ -224,6 +258,22 @@
         `;
       })
       .join('');
+
+    UI.renderPagination(paginationEl, meta, {
+      alwaysShow: true,
+      itemLabel: 'alerts',
+      pageSizeOptions: [5, 10, 20],
+      onPageChange: (nextPage) => {
+        state.auditPage = nextPage;
+        renderAuditLog();
+        listEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      },
+      onPageSizeChange: (nextSize) => {
+        state.auditPageSize = nextSize;
+        state.auditPage = 1;
+        renderAuditLog();
+      },
+    });
   }
 
   async function updateSmartSuggestionForSelectedDoc() {
@@ -380,6 +430,7 @@
     document.querySelectorAll('[data-audit-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.auditFilter = btn.getAttribute('data-audit-filter');
+        state.auditPage = 1;
         document.querySelectorAll('[data-audit-filter]').forEach((b) => {
           const active = b.getAttribute('data-audit-filter') === state.auditFilter;
           b.classList.toggle('btn-primary', active);

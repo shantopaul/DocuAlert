@@ -152,6 +152,12 @@
 - Added type-aware `DOC_NAME_PLACEHOLDERS` in `frontend/js/upload.js` and styled `.date-power-bar`, `.date-chip`, `.date-quick-type`, and `.date-live-hint` (with `16px` / `32px+` mobile touch styling) in `frontend/css/components.css`.
 - Verified `parseFlexibleDate` unit tests (including leap/invalid calendar guard), `node --check` on `ui.js` & `upload.js`, CSS braces (`components.css`: 390), and HTTP `200` on `/js/ui.js` & `/css/components.css`.
 
+### 2026-12-04 — Branded Pagination Across Reminders Audit, Reminders Table & Gallery (`feature/docualert`)
+- Added shared `DocuAlertUI.paginate()` and `DocuAlertUI.renderPagination()` helpers in `frontend/js/ui.js` plus responsive `.pagination-bar` styles (brand Navy → Emerald active page buttons, `38px+` mobile touch buttons, page-size selector) in `frontend/css/components.css`.
+- Wired pagination in `frontend/reminders.html` & `frontend/js/reminders.js` for **Notification & High-Priority SMS Delivery Log** (`#audit-pagination-bar`, default `5 / page`, options `5 / 10 / 20`, filter resets to page 1) and **Scheduled Reminders** (`#reminders-pagination-bar`, default `6 / page`, options `6 / 12 / 24`, synced across desktop table & mobile cards).
+- Wired pagination in `frontend/gallery.html` & `frontend/js/gallery.js` (`#gallery-pagination-bar`, default `9 / page`, options `6 / 9 / 18`, resets to page 1 cleanly on search/filter changes).
+- Verified `paginate()` unit tests, `node --check` on `ui.js` / `reminders.js` / `gallery.js`, CSS braces (`components.css`: 408), all DOM bindings (`reminders.js`: 21, `gallery.js`: 58), and HTTP `200` on `/reminders.html` & `/gallery.html`.
+
 ---
 
 ## 4. Files Currently Being Worked On

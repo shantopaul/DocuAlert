@@ -718,6 +718,108 @@
     });
   }
 
+  function paginate(items, requestedPage = 1, pageSize = 5) {
+    const list = Array.isArray(items) ? items : [];
+    const size = Math.max(1, Number(pageSize) || 5);
+    const totalItems = list.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / size));
+    const page = Math.min(Math.max(1, Number(requestedPage) || 1), totalPages);
+    const startIdx = (page - 1) * size;
+    const endIdx = Math.min(totalItems, startIdx + size);
+
+    return {
+      slice: list.slice(startIdx, endIdx),
+      page,
+      pageSize: size,
+      totalItems,
+      totalPages,
+      start: totalItems === 0 ? 0 : startIdx + 1,
+      end: endIdx,
+    };
+  }
+
+  function buildPageNumbers(current, total) {
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const pages = [1];
+    const left = Math.max(2, current - 1);
+    const right = Math.min(total - 1, current + 1);
+    if (left > 2) pages.push('...');
+    for (let p = left; p <= right; p += 1) pages.push(p);
+    if (right < total - 1) pages.push('...');
+    pages.push(total);
+    return pages;
+  }
+
+  function renderPagination(containerEl, meta, options = {}) {
+    if (!containerEl || !meta) return;
+    const {
+      onPageChange,
+      onPageSizeChange,
+      pageSizeOptions = [5, 10, 20],
+      alwaysShow = false,
+      itemLabel = 'items',
+    } = options;
+
+    if (meta.totalItems === 0 || (!alwaysShow && meta.totalPages <= 1)) {
+      containerEl.hidden = true;
+      containerEl.innerHTML = '';
+      return;
+    }
+
+    containerEl.hidden = false;
+    const pages = buildPageNumbers(meta.page, meta.totalPages);
+
+    const sizeSelectorHtml = onPageSizeChange
+      ? `<select class="pagination-size-select" aria-label="Items per page">
+          ${pageSizeOptions
+            .map(
+              (sz) =>
+                `<option value="${sz}" ${sz === meta.pageSize ? 'selected' : ''}>${sz} / page</option>`
+            )
+            .join('')}
+        </select>`
+      : '';
+
+    const pagesHtml = pages
+      .map((p) =>
+        p === '...'
+          ? '<span class="pagination-ellipsis" aria-hidden="true">…</span>'
+          : `<button type="button" class="pagination-btn ${p === meta.page ? 'is-active' : ''}" data-page="${p}" ${p === meta.page ? 'aria-current="page"' : ''}>${p}</button>`
+      )
+      .join('');
+
+    containerEl.innerHTML = `
+      <div class="pagination-info">
+        Showing <strong>${meta.start}–${meta.end}</strong> of <strong>${meta.totalItems}</strong> ${escapeHtml(itemLabel)}
+      </div>
+      <div class="pagination-controls">
+        ${sizeSelectorHtml}
+        <button type="button" class="pagination-btn" data-page="${meta.page - 1}" ${meta.page <= 1 ? 'disabled' : ''} aria-label="Previous page">‹ Prev</button>
+        <div class="pagination-pages">${pagesHtml}</div>
+        <button type="button" class="pagination-btn" data-page="${meta.page + 1}" ${meta.page >= meta.totalPages ? 'disabled' : ''} aria-label="Next page">Next ›</button>
+      </div>
+    `;
+
+    containerEl.querySelectorAll('[data-page]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled || typeof onPageChange !== 'function') return;
+        const targetPage = Number(btn.getAttribute('data-page'));
+        if (targetPage >= 1 && targetPage <= meta.totalPages && targetPage !== meta.page) {
+          onPageChange(targetPage);
+        }
+      });
+    });
+
+    const sizeSelect = containerEl.querySelector('.pagination-size-select');
+    if (sizeSelect && typeof onPageSizeChange === 'function') {
+      sizeSelect.addEventListener('change', () => {
+        onPageSizeChange(Number(sizeSelect.value));
+      });
+    }
+  }
+
   function openModal(modalId) {
     const backdrop = document.getElementById(modalId);
     if (!backdrop) return;
@@ -911,6 +1013,8 @@
     formatBytes,
     parseFlexibleDate,
     refreshDatePowerBars,
+    paginate,
+    renderPagination,
     initShell,
     showToast,
     formatCountdown,

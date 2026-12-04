@@ -16,6 +16,8 @@
     pendingDeleteId: null,
     pendingUnlockDocId: null,
     activeBlobUrl: null,
+    page: 1,
+    pageSize: 9,
   };
 
   function getStatusCardClass(status) {
@@ -109,11 +111,16 @@
   function renderGallery() {
     const grid = document.getElementById('gallery-grid');
     const countEl = document.getElementById('gallery-result-count');
+    const paginationEl = document.getElementById('gallery-pagination-bar');
     const docs = state.documents;
 
     countEl.textContent = `${docs.length} encrypted document${docs.length === 1 ? '' : 's'} in vault`;
 
     if (docs.length === 0) {
+      if (paginationEl) {
+        paginationEl.hidden = true;
+        paginationEl.innerHTML = '';
+      }
       grid.innerHTML = `
         <div class="panel" style="grid-column: 1 / -1;">
           <div class="empty-state">
@@ -132,7 +139,10 @@
       return;
     }
 
-    grid.innerHTML = docs
+    const meta = UI.paginate(docs, state.page, state.pageSize);
+    state.page = meta.page;
+
+    grid.innerHTML = meta.slice
       .map((doc) => {
         const sensitiveCls = doc.isSensitive ? 'doc-card-thumb--sensitive' : '';
         const shieldCaption = doc.isSensitive
@@ -192,6 +202,21 @@
         `;
       })
       .join('');
+
+    UI.renderPagination(paginationEl, meta, {
+      itemLabel: 'documents',
+      pageSizeOptions: [6, 9, 18],
+      onPageChange: (nextPage) => {
+        state.page = nextPage;
+        renderGallery();
+        grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      },
+      onPageSizeChange: (nextSize) => {
+        state.pageSize = nextSize;
+        state.page = 1;
+        renderGallery();
+      },
+    });
   }
 
   async function loadGallery() {
@@ -383,7 +408,10 @@
 
     // Filters & Hero Quick Toggles
     ['filter-status', 'filter-category', 'filter-priority', 'filter-sensitive'].forEach((id) => {
-      document.getElementById(id).addEventListener('change', loadGallery);
+      document.getElementById(id).addEventListener('change', () => {
+        state.page = 1;
+        loadGallery();
+      });
     });
 
     document.querySelectorAll('#gallery-status-pills .gallery-status-pill').forEach((pill) => {
@@ -392,6 +420,7 @@
         const statusSelect = document.getElementById('filter-status');
         if (statusSelect) {
           statusSelect.value = nextStatus;
+          state.page = 1;
           loadGallery();
         }
       });
@@ -403,6 +432,7 @@
         const sensSelect = document.getElementById('filter-sensitive');
         if (!sensSelect) return;
         sensSelect.value = sensSelect.value === 'true' ? 'All' : 'true';
+        state.page = 1;
         loadGallery();
       });
     }
@@ -410,7 +440,10 @@
     let searchDebounce;
     document.getElementById('gallery-search').addEventListener('input', () => {
       clearTimeout(searchDebounce);
-      searchDebounce = setTimeout(loadGallery, 180);
+      searchDebounce = setTimeout(() => {
+        state.page = 1;
+        loadGallery();
+      }, 180);
     });
 
     document.getElementById('reset-filters-btn').addEventListener('click', () => {
@@ -419,6 +452,7 @@
       document.getElementById('filter-category').value = 'All';
       document.getElementById('filter-priority').value = 'All';
       document.getElementById('filter-sensitive').value = 'All';
+      state.page = 1;
       loadGallery();
     });
 
