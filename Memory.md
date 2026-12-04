@@ -113,6 +113,12 @@
 - Exposed `d1Configured` and `databaseProvider` in `GET /api/health` (`server.js`) and updated `.env.example` & `README.md`.
 - Configured local `.env` with `docualert-db` and ran live SQL verification (all 5 tables created in Cloudflare D1, live Signup/Login/Cleanup passed, `/api/health` reports `databaseProvider: "cloudflare-d1-sqlite"`).
 
+### 2026-12-04 — Guided Upload UI/UX, Brand Color & Mobile Optimization (`feature/docualert`)
+- Added `.upload-hero` with Deep Navy → Teal → Secure Emerald brand styling (`--hero-gradient`) and an interactive 3-step progress bar (`upload-step-1`, `upload-step-2`, `upload-step-3`) in `frontend/upload.html` and `frontend/js/upload.js`.
+- Upgraded `.dropzone` and `#file-preview-box` in `frontend/css/components.css` and `frontend/upload.html` with gradient tint hover/dragover feedback, format pills (`JPG`, `PNG`, `WebP`, `PDF`, `Max 10 MB`), `.is-has-file` state, and touch-friendly `Replace` / `Remove` actions.
+- Added quick one-tap Document Type preset chips (`#doc-type-chips`) synced two-way with `#doc-type` and horizontal mobile chip scrolling, enhanced `.choice-card` radio indicators (`min-height: 60px`), WCAG-checked `.btn-vault-submit` brand gradient button, `16px` mobile inputs to avoid auto-zoom, and full-width stacked mobile submit bar above `.mobile-bottom-nav`.
+- Verified `node --check frontend/js/upload.js`, CSS brace balance (`tokens.css`: 3, `components.css`: 275), all 26 `upload.js` DOM bindings, and `200 OK` responses on `/upload.html`, `/css/components.css`, and `/js/upload.js` from `server.js`.
+
 ---
 
 ## 4. Files Currently Being Worked On
