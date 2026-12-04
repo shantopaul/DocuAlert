@@ -9,13 +9,42 @@
   const API = global.DocuAlertAPI;
   const UI = global.DocuAlertUI;
 
-  const MAX_SIZE_BYTES = 10 * 1024 * 1024;
+  const MAX_SIZE_BYTES = 20 * 1024 * 1024;
   const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
   let selectedFile = null;
   let previewObjectUrl = null;
   let priorityManuallyEdited = false;
   let lastSuggestion = null;
+  let storageSummary = null;
+
+  async function refreshStorageMeter() {
+    const badgeEl = document.getElementById('upload-storage-badge');
+    const fillEl = document.getElementById('upload-storage-fill');
+    const barEl = document.getElementById('upload-storage-progressbar');
+    const usedEl = document.getElementById('upload-storage-used');
+    const freeEl = document.getElementById('upload-storage-free');
+    const filesEl = document.getElementById('upload-storage-files');
+    if (!badgeEl || !API.getStorageSummary) return;
+
+    try {
+      const s = await API.getStorageSummary();
+      storageSummary = s;
+      const pct = Math.max(0, Math.min(100, Number(s.usedPercent) || 0));
+      badgeEl.textContent = `${UI.formatBytes(s.usedBytes)} / ${s.maxTotalStorageLabel || '200 MB'} (${pct}%)`;
+      if (usedEl) usedEl.textContent = UI.formatBytes(s.usedBytes);
+      if (freeEl) freeEl.textContent = `${UI.formatBytes(s.freeBytes)} available`;
+      if (filesEl) filesEl.textContent = String(s.fileCount || 0);
+      if (barEl) barEl.setAttribute('aria-valuenow', String(Math.round((s.usedBytes || 0) / (1024 * 1024))));
+      if (fillEl) {
+        fillEl.style.width = `${pct}%`;
+        fillEl.classList.toggle('vault-storage-fill--warn', pct >= 75 && pct < 90);
+        fillEl.classList.toggle('vault-storage-fill--danger', pct >= 90);
+      }
+    } catch (_) {
+      badgeEl.textContent = '200 MB limit';
+    }
+  }
 
   function formatBytes(bytes) {
     if (bytes < 1024) return `${bytes} B`;
@@ -90,7 +119,16 @@
     }
 
     if (file.size > MAX_SIZE_BYTES) {
-      UI.showToast('File exceeds the 10 MB size limit.', 'error');
+      UI.showToast('File exceeds the 20 MB per-file size limit.', 'error');
+      clearSelectedFile();
+      return;
+    }
+
+    if (storageSummary && file.size > storageSummary.freeBytes) {
+      UI.showToast(
+        `Not enough free storage (${UI.formatBytes(storageSummary.freeBytes)} free of 200 MB). Remove old files in Secure Gallery first.`,
+        'warning'
+      );
       clearSelectedFile();
       return;
     }
@@ -395,5 +433,6 @@
     syncChoiceCardVisuals();
     bindEvents();
     refreshSmartDefaults(true);
+    refreshStorageMeter();
   });
 })(window);

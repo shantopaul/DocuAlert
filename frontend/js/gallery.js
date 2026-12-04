@@ -52,6 +52,31 @@
     if (expEl) expEl.textContent = String(stats.expired);
   }
 
+  async function refreshGalleryStorageMeter() {
+    const usedEl = document.getElementById('gallery-storage-used-text');
+    const freeEl = document.getElementById('gallery-storage-free-text');
+    const pctEl = document.getElementById('gallery-storage-pct');
+    const fillEl = document.getElementById('gallery-storage-fill');
+    const barEl = document.getElementById('gallery-storage-progressbar');
+    if (!usedEl || !API.getStorageSummary) return;
+
+    try {
+      const s = await API.getStorageSummary();
+      const pct = Math.max(0, Math.min(100, Number(s.usedPercent) || 0));
+      usedEl.textContent = UI.formatBytes(s.usedBytes);
+      if (freeEl) freeEl.textContent = `${UI.formatBytes(s.freeBytes)} available`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (barEl) barEl.setAttribute('aria-valuenow', String(Math.round((s.usedBytes || 0) / (1024 * 1024))));
+      if (fillEl) {
+        fillEl.style.width = `${pct}%`;
+        fillEl.classList.toggle('vault-storage-fill--warn', pct >= 75 && pct < 90);
+        fillEl.classList.toggle('vault-storage-fill--danger', pct >= 90);
+      }
+    } catch (_) {
+      // Ignore offline storage banner error
+    }
+  }
+
   function syncGalleryFilterControls() {
     const statusVal = document.getElementById('filter-status')?.value || 'All';
     document.querySelectorAll('#gallery-status-pills .gallery-status-pill').forEach((pill) => {
@@ -145,6 +170,7 @@
                 ${UI.renderPriorityBadge(doc.priority)}
                 <span class="badge badge-neutral mono">${UI.escapeHtml(doc.expiryDate || 'No Expiry')}</span>
                 <span class="badge badge-neutral mono">${UI.escapeHtml(countdown)}</span>
+                ${doc.fileSize ? `<span class="badge badge-neutral mono">${UI.escapeHtml(UI.formatBytes(doc.fileSize))}</span>` : ''}
               </div>
               ${
                 doc.connectionNote
@@ -183,6 +209,7 @@
       state.documents = (await API.listDocuments(filters)) || [];
       updateGalleryHeroStats(state.documents, filters);
       renderGallery();
+      refreshGalleryStorageMeter();
     } catch (err) {
       UI.showToast(err.message || 'Failed to load secure gallery.', 'error');
     }

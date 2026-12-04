@@ -7,6 +7,14 @@
 
   const THEME_STORAGE_KEY = 'docualert_theme';
 
+  function formatBytes(bytes) {
+    const val = Math.max(0, Number(bytes) || 0);
+    if (val < 1024) return `${val} B`;
+    if (val < 1024 * 1024) return `${(val / 1024).toFixed(1)} KB`;
+    if (val < 1024 * 1024 * 1024) return `${(val / (1024 * 1024)).toFixed(2)} MB`;
+    return `${(val / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
+
   function escapeHtml(value) {
     return String(value ?? '')
       .replace(/&/g, '&amp;')
@@ -547,6 +555,7 @@
 
   global.DocuAlertUI = {
     escapeHtml,
+    formatBytes,
     initShell,
     showToast,
     formatCountdown,

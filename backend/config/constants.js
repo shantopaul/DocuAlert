@@ -146,8 +146,10 @@ const CATEGORY_DEFAULT_PRIORITY = Object.freeze({
 });
 
 const UPLOAD_LIMITS = Object.freeze({
-  MAX_FILE_SIZE_BYTES: 10 * 1024 * 1024, // 10 MB
-  MAX_FILE_SIZE_LABEL: '10 MB',
+  MAX_FILE_SIZE_BYTES: 20 * 1024 * 1024, // 20 MB per document
+  MAX_FILE_SIZE_LABEL: '20 MB',
+  MAX_TOTAL_STORAGE_BYTES: 200 * 1024 * 1024, // 200 MB total vault quota
+  MAX_TOTAL_STORAGE_LABEL: '200 MB',
   ALLOWED_MIME_TYPES: Object.freeze([
     'image/jpeg',
     'image/png',

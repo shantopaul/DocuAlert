@@ -139,6 +139,12 @@
 - Upgraded modal metadata (`#viewer-badges`, Countdown pill, conditional `Connection / Note`), `.btn-vault-submit` download button, and stacked 2-column mobile footer/meta styling in `frontend/gallery.html`, `frontend/js/gallery.js`, and `frontend/css/components.css`.
 - Verified `node --check frontend/js/gallery.js`, CSS brace balance (`components.css`: 356), all 52 `gallery.js` DOM bindings, and `200 OK` on `/gallery.html`.
 
+### 2026-12-04 — 20 MB File Upload Cap & 200 MB Vault Storage Counter (`feature/docualert`)
+- Increased per-file upload cap from `10 MB` to `20 MB` (`UPLOAD_LIMITS.MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024`) in `backend/config/constants.js` and `frontend/js/upload.js`, and added `200 MB` total user vault quota (`MAX_TOTAL_STORAGE_BYTES = 200 * 1024 * 1024`).
+- Added `computeStorageSummary()`, `assertStorageQuota()` (`413 STORAGE_QUOTA_EXCEEDED` enforced on create, file replacement, and renewal before encryption/R2 upload), and `GET /api/documents/storage` (plus `storage` in `GET /api/documents/dashboard`) in `backend/services/documentService.js` and `backend/routes/documents.js`.
+- Added live `Used` / `Free` storage progress bars to `frontend/upload.html` (`#upload-storage-card`, with client-side free-space check before upload) and `frontend/gallery.html` (`.hero-storage-strip`, plus per-document file size badges on cards), shared `DocuAlertUI.formatBytes()` in `frontend/js/ui.js`, `API.getStorageSummary()` in `frontend/js/api.js`, and updated `(max 20 MB)` in `frontend/index.html`.
+- Verified `GET /api/documents/storage`, `UPLOAD_LIMITS` (`20 MB` / `200 MB`), `node --check` on all edited JS files, CSS braces (`components.css`: 370), all DOM bindings (`upload.js`: 32, `gallery.js`: 57), and HTTP `200` on `/upload.html` and `/gallery.html`.
+
 ---
 
 ## 4. Files Currently Being Worked On

@@ -1187,6 +1187,109 @@
   margin-bottom: 2px;
 }
 
+/* Vault Storage Quota Card & Hero Storage Strip */
+.vault-storage-card {
+  margin-top: var(--space-4);
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-app);
+  border: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vault-storage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.83rem;
+}
+
+.vault-storage-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-subtle);
+  overflow: hidden;
+}
+
+.vault-storage-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: var(--radius-full);
+  background: linear-gradient(90deg, #0f3d5e 0%, #059669 100%);
+  transition: width 320ms ease;
+}
+
+[data-theme="dark"] .vault-storage-fill {
+  background: linear-gradient(90deg, #38bdf8 0%, #10b981 100%);
+}
+
+.vault-storage-fill--warn {
+  background: var(--status-soon) !important;
+}
+
+.vault-storage-fill--danger {
+  background: var(--status-expired) !important;
+}
+
+.vault-storage-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.vault-storage-free {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.hero-storage-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hero-storage-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.77rem;
+  color: rgba(226, 232, 240, 0.9);
+}
+
+.hero-storage-free {
+  color: #6ee7b7;
+  font-weight: 700;
+}
+
+.hero-storage-bar {
+  height: 7px;
+  width: 100%;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.hero-storage-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: var(--radius-full);
+  background: linear-gradient(90deg, #38bdf8 0%, #34d399 100%);
+  transition: width 320ms ease;
+}
+
 /* Quick Document Type Preset Chips */
 .doc-type-chips {
   display: flex;

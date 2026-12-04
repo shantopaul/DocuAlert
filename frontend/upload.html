@@ -190,7 +190,7 @@
                       <span class="panel-step-badge" aria-hidden="true">01</span>
                       <div>
                         <h2>Select Document File</h2>
-                        <span class="panel-subtitle">JPG, PNG, WebP, or PDF up to 10 MB</span>
+                        <span class="panel-subtitle">JPG, PNG, WebP, or PDF up to 20 MB</span>
                       </div>
                     </div>
                   </div>
@@ -218,7 +218,7 @@
                       <span class="dropzone-format-pill">PNG</span>
                       <span class="dropzone-format-pill">WebP</span>
                       <span class="dropzone-format-pill">PDF</span>
-                      <span class="dropzone-format-pill">Max 10 MB</span>
+                      <span class="dropzone-format-pill">Max 20 MB</span>
                     </div>
                   </div>
 
@@ -242,6 +242,20 @@
                     <div>
                       <strong>Protected with AES-256 Encryption → Private Cloudflare R2</strong>
                       Your file is encrypted in server memory with a unique IV before upload. Raw images never touch local server disks or public URLs.
+                    </div>
+                  </div>
+
+                  <div class="vault-storage-card" id="upload-storage-card" aria-label="Vault storage usage">
+                    <div class="vault-storage-head">
+                      <strong>Vault Storage (200 MB Quota)</strong>
+                      <span class="badge badge-neutral mono" id="upload-storage-badge">Checking...</span>
+                    </div>
+                    <div class="vault-storage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="200" aria-valuenow="0" id="upload-storage-progressbar">
+                      <div class="vault-storage-fill" id="upload-storage-fill"></div>
+                    </div>
+                    <div class="vault-storage-meta">
+                      <span>Used: <strong class="mono" id="upload-storage-used">—</strong> (<span id="upload-storage-files">0</span> files)</span>
+                      <span class="vault-storage-free">Free: <span class="mono" id="upload-storage-free">—</span></span>
                     </div>
                   </div>
                 </div>
