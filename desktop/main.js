@@ -32,7 +32,7 @@ const LIVE_CLOUD_URL = 'https://docualert.shantopaul.com';
 const DESKTOP_POLL_INTERVAL_MS = 30 * 1000; // 30 seconds
 const ICON_PATH = resolveDesktopAsset('icon.png');
 const WINDOW_ICON_PATH = resolveDesktopAsset(
-  process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+  process.platform === 'win32' ? 'icon.ico' : 'icon-mac.png'
 );
 
 let mainWindow = null;
@@ -412,7 +412,9 @@ function createTray() {
   tray = new Tray(trayIcon);
   tray.setToolTip('DocuAlert — Document Expiry Manager');
   rebuildTrayMenu();
-  tray.on('click', () => showAndFocusWindow());
+  if (process.platform !== 'darwin') {
+    tray.on('click', () => showAndFocusWindow());
+  }
 }
 
 function createMainWindow() {
@@ -635,8 +637,8 @@ app.on('before-quit', () => {
 });
 
 app.on('window-all-closed', () => {
-  // Keep alive in System Tray unless explicitly quitting
-  if (isQuitting || process.platform === 'darwin') {
+  // Keep alive in System Tray / macOS menu bar unless explicitly quitting
+  if (isQuitting) {
     cleanupResources();
   }
 });
