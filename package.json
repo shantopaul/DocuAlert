@@ -86,6 +86,7 @@
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "identity": null,
+      "artifactName": "${productName}-${version}-mac-${arch}.${ext}",
       "target": [
         {
           "target": "dmg",
@@ -104,9 +105,6 @@
       ]
     },
     "dmg": {
-      "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
-    },
-    "zip": {
       "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
     }
   },
