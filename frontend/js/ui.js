@@ -1,11 +1,10 @@
 /**
- * Shared DocuAlert UI Helpers & Shell Controller
- * Manages Theme Toggle, Mobile Drawer, Notification Bell, Health Pill, Toasts, Modals, and XSS-safe rendering.
+ * Shared UI Helpers & App Shell
+ * Handles toasts, badges, notification bell drawer, custom 1950-2050 calendar popover,
+ * pagination bars, modals, sidebar account + logout, mobile drawer/bottom nav, and storage meter math.
  */
 (function initDocuAlertUi(global) {
   'use strict';
-
-  const THEME_STORAGE_KEY = 'docualert_theme';
 
   function formatBytes(bytes) {
     const val = Math.max(0, Number(bytes) || 0);
@@ -24,104 +23,51 @@
       .replace(/'/g, '&#39;');
   }
 
-  const SUN_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="M4.93 4.93l1.41 1.41" /><path d="M17.66 17.66l1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="M6.34 17.66l-1.41 1.41" /><path d="M19.07 4.93l-1.41 1.41" /></svg>';
-
-  const MOON_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>';
-
-  function syncThemeButton(theme) {
-    const toggleBtn = document.getElementById('theme-toggle-btn');
-    if (!toggleBtn) return;
-    const isDark = theme === 'dark';
-    toggleBtn.innerHTML = isDark ? SUN_ICON_SVG : MOON_ICON_SVG;
-    toggleBtn.setAttribute(
-      'aria-label',
-      isDark ? 'Switch to light theme' : 'Switch to dark theme'
-    );
-    toggleBtn.setAttribute(
-      'title',
-      isDark ? 'Switch to Light mode' : 'Switch to Dark mode'
-    );
+  function getTodayIso() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
   }
 
-  function applyTheme(theme, persist = true) {
-    const resolved = theme === 'dark' ? 'dark' : 'light';
-    const root = document.documentElement;
-    const isChanging = root.getAttribute('data-theme') !== resolved;
-
-    if (isChanging) {
-      root.classList.add('theme-switching');
-      root.setAttribute('data-theme', resolved);
-      root.style.colorScheme = resolved;
-      // Force single atomic repaint before restoring interactive transitions
-      void root.offsetHeight;
-      global.requestAnimationFrame(() => {
-        root.classList.remove('theme-switching');
-      });
-    } else {
-      root.style.colorScheme = resolved;
+  // Sends active Bearer token to Electron desktop process so Tray reminders stay authenticated.
+  function syncDesktopToken(token) {
+    if (global.docuAlertDesktop && typeof global.docuAlertDesktop.setSessionToken === 'function') {
+      global.docuAlertDesktop.setSessionToken(token || '');
     }
+  }
 
-    if (persist) {
-      try {
-        global.localStorage.setItem(THEME_STORAGE_KEY, resolved);
-      } catch (_) {
-        // Ignore storage errors
+  // Fetches 200 MB storage summary (falls back cleanly to summing documents if needed).
+  async function loadStorageSummary(fallbackDocs) {
+    const API = global.DocuAlertAPI;
+    const maxBytes = 200 * 1024 * 1024;
+    try {
+      if (API && API.getStorageSummary) {
+        return await API.getStorageSummary();
       }
+    } catch (_) {
+      // Fall back to counting document fileSize locally
     }
 
-    syncThemeButton(resolved);
-  }
-
-  function initTheme() {
-    const current =
-      document.documentElement.getAttribute('data-theme') === 'dark'
-        ? 'dark'
-        : 'light';
-    syncThemeButton(current);
-
-    const toggleBtn = document.getElementById('theme-toggle-btn');
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', () => {
-        const active = document.documentElement.getAttribute('data-theme');
-        applyTheme(active === 'dark' ? 'light' : 'dark', true);
-      });
+    const docs = fallbackDocs || (API ? await API.listDocuments() : []) || [];
+    let usedBytes = 0;
+    for (const d of docs) {
+      usedBytes += Math.max(0, Number(d.fileSize) || 0);
     }
-
-    global.addEventListener('storage', (e) => {
-      if (e.key === THEME_STORAGE_KEY && (e.newValue === 'dark' || e.newValue === 'light')) {
-        applyTheme(e.newValue, false);
-      }
-    });
+    const freeBytes = Math.max(0, maxBytes - usedBytes);
+    const usedPercent = Math.min(100, Number(((usedBytes / maxBytes) * 100).toFixed(1)));
+    return {
+      usedBytes,
+      maxBytes,
+      freeBytes,
+      usedPercent,
+      fileCount: docs.length,
+      maxTotalStorageLabel: '200 MB',
+    };
   }
 
-  function initMobileDrawer() {
-    const sidebar = document.getElementById('app-sidebar');
-    const backdrop = document.getElementById('sidebar-backdrop');
-    const toggle = document.getElementById('menu-toggle-btn');
-    if (!sidebar || !backdrop || !toggle) return;
-
-    function setOpen(open) {
-      sidebar.classList.toggle('is-open', open);
-      backdrop.classList.toggle('is-open', open);
-      toggle.setAttribute('aria-expanded', String(open));
-    }
-
-    toggle.addEventListener('click', () => {
-      setOpen(!sidebar.classList.contains('is-open'));
-    });
-
-    backdrop.addEventListener('click', () => setOpen(false));
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && sidebar.classList.contains('is-open')) {
-        setOpen(false);
-      }
-    });
-  }
-
-  function ensureToastContainer() {
+  function showToast(message, type = 'info', durationMs = 4200) {
     let container = document.getElementById('toast-container');
     if (!container) {
       container = document.createElement('div');
@@ -130,11 +76,7 @@
       container.setAttribute('aria-live', 'polite');
       document.body.appendChild(container);
     }
-    return container;
-  }
 
-  function showToast(message, type = 'info', durationMs = 4200) {
-    const container = ensureToastContainer();
     const toast = document.createElement('div');
     toast.className = `toast toast--${type}`;
 
@@ -154,26 +96,15 @@
     container.appendChild(toast);
 
     if (durationMs > 0) {
-      global.setTimeout(() => {
-        toast.remove();
-      }, durationMs);
+      global.setTimeout(() => toast.remove(), durationMs);
     }
   }
 
   function formatCountdown(daysRemaining, status) {
-    if (typeof daysRemaining !== 'number') {
-      return 'No Expiry';
-    }
-    if (daysRemaining < 0) {
-      const overdue = Math.abs(daysRemaining);
-      return `Expired ${overdue}d ago`;
-    }
-    if (daysRemaining === 0) {
-      return 'Expires Today';
-    }
-    if (status === 'Expiring Soon') {
-      return `${daysRemaining}d left`;
-    }
+    if (typeof daysRemaining !== 'number') return 'No Expiry';
+    if (daysRemaining < 0) return `Expired ${Math.abs(daysRemaining)}d ago`;
+    if (daysRemaining === 0) return 'Expires Today';
+    if (status === 'Expiring Soon') return `${daysRemaining}d left`;
     return `In ${daysRemaining}d`;
   }
 
@@ -185,29 +116,21 @@
     if (mins < 60) return `${mins}m ago`;
     const hours = Math.floor(mins / 60);
     if (hours < 24) return `${hours}h ago`;
-    const days = Math.floor(hours / 24);
-    return `${days}d ago`;
+    return `${Math.floor(hours / 24)}d ago`;
   }
 
   function renderStatusBadge(status) {
     const safe = escapeHtml(status || 'Valid');
-    if (status === 'Expired') {
-      return `<span class="badge badge-expired">${safe}</span>`;
-    }
-    if (status === 'Expiring Soon') {
-      return `<span class="badge badge-soon">${safe}</span>`;
-    }
+    if (status === 'Expired') return `<span class="badge badge-expired">${safe}</span>`;
+    if (status === 'Expiring Soon') return `<span class="badge badge-soon">${safe}</span>`;
     return `<span class="badge badge-valid">${safe}</span>`;
   }
 
   function renderPriorityBadge(priority) {
     const safe = escapeHtml(priority || 'Medium');
-    const cls =
-      priority === 'High'
-        ? 'badge-high'
-        : priority === 'Low'
-          ? 'badge-low'
-          : 'badge-medium';
+    let cls = 'badge-medium';
+    if (priority === 'High') cls = 'badge-high';
+    else if (priority === 'Low') cls = 'badge-low';
     return `<span class="badge ${cls}">${safe}</span>`;
   }
 
@@ -215,31 +138,38 @@
     if (!channels) return '';
     const chips = [];
 
-    if (channels.inApp?.status === 'sent') {
-      chips.push('<span class="channel-chip channel-chip--sent">In-App ✓</span>');
-    }
-    if (channels.desktop?.status === 'delivered') {
-      chips.push('<span class="channel-chip channel-chip--sent">Desktop ✓</span>');
-    } else if (channels.desktop?.status === 'queued') {
-      chips.push('<span class="channel-chip">Desktop Queued</span>');
-    }
-    if (channels.email?.status === 'sent') {
-      chips.push('<span class="channel-chip channel-chip--sent">Email ✓</span>');
-    } else if (channels.email?.status === 'failed') {
-      chips.push('<span class="channel-chip channel-chip--failed">Email Failed</span>');
-    } else if (channels.email?.status === 'skipped') {
-      chips.push('<span class="channel-chip">Email Pending Setup</span>');
-    }
+    if (channels.inApp?.status === 'sent') chips.push('<span class="channel-chip channel-chip--sent">In-App ✓</span>');
+    if (channels.desktop?.status === 'delivered') chips.push('<span class="channel-chip channel-chip--sent">Desktop ✓</span>');
+    else if (channels.desktop?.status === 'queued') chips.push('<span class="channel-chip">Desktop Queued</span>');
 
-    if (channels.sms?.status === 'sent') {
-      chips.push('<span class="channel-chip channel-chip--sms">SMS Sent ✓</span>');
-    } else if (channels.sms?.status === 'demo_logged') {
-      chips.push('<span class="channel-chip channel-chip--demo">SMS Demo Logged</span>');
-    } else if (channels.sms?.status === 'failed') {
-      chips.push('<span class="channel-chip channel-chip--failed">SMS Failed</span>');
-    }
+    if (channels.email?.status === 'sent') chips.push('<span class="channel-chip channel-chip--sent">Email ✓</span>');
+    else if (channels.email?.status === 'failed') chips.push('<span class="channel-chip channel-chip--failed">Email Failed</span>');
+    else if (channels.email?.status === 'skipped') chips.push('<span class="channel-chip">Email Pending Setup</span>');
+
+    if (channels.sms?.status === 'sent') chips.push('<span class="channel-chip channel-chip--sms">SMS Sent ✓</span>');
+    else if (channels.sms?.status === 'demo_logged') chips.push('<span class="channel-chip channel-chip--demo">SMS Demo Logged</span>');
+    else if (channels.sms?.status === 'failed') chips.push('<span class="channel-chip channel-chip--failed">SMS Failed</span>');
 
     return chips.join('');
+  }
+
+  function initMobileDrawer() {
+    const sidebar = document.getElementById('app-sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const toggle = document.getElementById('menu-toggle-btn');
+    if (!sidebar || !backdrop || !toggle) return;
+
+    function setOpen(open) {
+      sidebar.classList.toggle('is-open', open);
+      backdrop.classList.toggle('is-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+    }
+
+    toggle.addEventListener('click', () => setOpen(!sidebar.classList.contains('is-open')));
+    backdrop.addEventListener('click', () => setOpen(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && sidebar.classList.contains('is-open')) setOpen(false);
+    });
   }
 
   async function refreshNotificationsBell() {
@@ -255,18 +185,16 @@
 
       const items = data.notifications || [];
       if (items.length === 0) {
-        listEl.innerHTML = `
-          <div class="empty-state" style="padding: 28px 16px;">
-            <p>No expiry notifications yet. Run a reminder check or upload an expiring document.</p>
-          </div>
-        `;
+        listEl.innerHTML = `<div class="empty-state" style="padding: 28px 16px;"><p>No expiry notifications yet. Run a reminder check or upload an expiring document.</p></div>`;
         return;
       }
 
-      listEl.innerHTML = items
-        .slice(0, 15)
-        .map(
-          (n) => `
+      const htmlParts = [];
+      for (const n of items.slice(0, 15)) {
+        const readBtn = !n.read
+          ? `<div><button type="button" class="btn btn-ghost btn-sm" data-mark-read="${escapeHtml(n.id)}">Mark read</button></div>`
+          : '';
+        htmlParts.push(`
           <div class="notif-item ${n.read ? '' : 'is-unread'}" data-notif-id="${escapeHtml(n.id)}">
             <div class="notif-item-head">
               <span class="notif-item-title">${escapeHtml(n.title)}</span>
@@ -277,17 +205,13 @@
               <div class="badge-row">${renderChannelChips(n.channels)}</div>
               <span class="form-hint">${escapeHtml(formatRelativeTime(n.createdAt))}</span>
             </div>
-            ${
-              !n.read
-                ? `<div><button type="button" class="btn btn-ghost btn-sm" data-mark-read="${escapeHtml(n.id)}">Mark read</button></div>`
-                : ''
-            }
+            ${readBtn}
           </div>
-        `
-        )
-        .join('');
+        `);
+      }
+      listEl.innerHTML = htmlParts.join('');
     } catch (_) {
-      // Non-blocking bell refresh
+      // Keep UI quiet on background bell refresh errors
     }
   }
 
@@ -303,9 +227,7 @@
       const willOpen = drawer.hidden;
       drawer.hidden = !willOpen;
       bellBtn.setAttribute('aria-expanded', String(willOpen));
-      if (willOpen) {
-        refreshNotificationsBell();
-      }
+      if (willOpen) refreshNotificationsBell();
     });
 
     document.addEventListener('click', (e) => {
@@ -331,9 +253,8 @@
       listEl.addEventListener('click', async (e) => {
         const btn = e.target.closest('[data-mark-read]');
         if (!btn) return;
-        const id = btn.getAttribute('data-mark-read');
         try {
-          await global.DocuAlertAPI.markNotificationRead(id);
+          await global.DocuAlertAPI.markNotificationRead(btn.getAttribute('data-mark-read'));
           await refreshNotificationsBell();
         } catch (err) {
           showToast(err.message, 'error');
@@ -367,103 +288,75 @@
     }
   }
 
-  function getTodayIsoLocal() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
+  // --- Custom Branded Calendar & Date Power-Bar Helpers ---
+  const MONTH_NAMES = {
+    jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+    may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+    sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+  };
+  const CALENDAR_MONTH_LABELS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  const CAL_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>';
 
   function isValidIsoParts(year, month, day) {
-    if (year < 1900 || year > 2199 || month < 1 || month > 12 || day < 1 || day > 31) {
-      return false;
-    }
+    if (year < 1900 || year > 2199 || month < 1 || month > 12 || day < 1 || day > 31) return false;
     const dt = new Date(Date.UTC(year, month - 1, day));
-    return (
-      dt.getUTCFullYear() === year &&
-      dt.getUTCMonth() === month - 1 &&
-      dt.getUTCDate() === day
-    );
+    return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
   }
 
   function toIsoDateString(year, month, day) {
     return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
 
-  const MONTH_NAMES = {
-    jan: 1, january: 1,
-    feb: 2, february: 2,
-    mar: 3, march: 3,
-    apr: 4, april: 4,
-    may: 5,
-    jun: 6, june: 6,
-    jul: 7, july: 7,
-    aug: 8, august: 8,
-    sep: 9, sept: 9, september: 9,
-    oct: 10, october: 10,
-    nov: 11, november: 11,
-    dec: 12, december: 12,
-  };
-
-  /**
-   * Parses YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, DDMMYYYY, or "15 Aug 2030".
-   * Returns canonical YYYY-MM-DD string or null if invalid.
-   */
+  // Parses YYYY-MM-DD, DD/MM/YYYY, DDMMYYYY, or "15 Aug 2030" into YYYY-MM-DD (or null).
   function parseFlexibleDate(raw) {
     const text = String(raw || '').trim();
     if (!text) return null;
 
-    // 1. YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
     let m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
-    if (m) {
-      const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
-      return isValidIsoParts(y, mo, d) ? toIsoDateString(y, mo, d) : null;
-    }
+    if (m) return isValidIsoParts(+m[1], +m[2], +m[3]) ? toIsoDateString(+m[1], +m[2], +m[3]) : null;
 
-    // 2. DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY or DD MM YYYY
     m = text.match(/^(\d{1,2})[-/.\s](\d{1,2})[-/.\s](\d{4})$/);
-    if (m) {
-      const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
-      return isValidIsoParts(y, mo, d) ? toIsoDateString(y, mo, d) : null;
-    }
+    if (m) return isValidIsoParts(+m[3], +m[2], +m[1]) ? toIsoDateString(+m[3], +m[2], +m[1]) : null;
 
-    // 3. Compact 8 digits: YYYYMMDD or DDMMYYYY
     m = text.match(/^(\d{8})$/);
     if (m) {
       const s = m[1];
-      const yFirst = Number(s.slice(0, 4));
-      if (yFirst >= 1900 && yFirst <= 2199) {
-        const mo = Number(s.slice(4, 6)), d = Number(s.slice(6, 8));
-        if (isValidIsoParts(yFirst, mo, d)) return toIsoDateString(yFirst, mo, d);
+      const yFirst = +s.slice(0, 4);
+      if (yFirst >= 1900 && yFirst <= 2199 && isValidIsoParts(yFirst, +s.slice(4, 6), +s.slice(6, 8))) {
+        return toIsoDateString(yFirst, +s.slice(4, 6), +s.slice(6, 8));
       }
-      const d = Number(s.slice(0, 2)), mo = Number(s.slice(2, 4)), y = Number(s.slice(4, 8));
-      return isValidIsoParts(y, mo, d) ? toIsoDateString(y, mo, d) : null;
+      return isValidIsoParts(+s.slice(4, 8), +s.slice(2, 4), +s.slice(0, 2))
+        ? toIsoDateString(+s.slice(4, 8), +s.slice(2, 4), +s.slice(0, 2))
+        : null;
     }
 
-    // 4. "15 Aug 2030" or "15 August, 2030"
     m = text.match(/^(\d{1,2})\s+([a-zA-Z]+)[,\s]+(\d{4})$/);
     if (m) {
-      const d = Number(m[1]), mo = MONTH_NAMES[m[2].toLowerCase()], y = Number(m[3]);
-      if (mo && isValidIsoParts(y, mo, d)) return toIsoDateString(y, mo, d);
+      const mo = MONTH_NAMES[m[2].toLowerCase()];
+      if (mo && isValidIsoParts(+m[3], mo, +m[1])) return toIsoDateString(+m[3], mo, +m[1]);
     }
 
-    // 5. "Aug 15 2030" or "August 15, 2030"
     m = text.match(/^([a-zA-Z]+)\s+(\d{1,2})[,\s]+(\d{4})$/);
     if (m) {
-      const mo = MONTH_NAMES[m[1].toLowerCase()], d = Number(m[2]), y = Number(m[3]);
-      if (mo && isValidIsoParts(y, mo, d)) return toIsoDateString(y, mo, d);
+      const mo = MONTH_NAMES[m[1].toLowerCase()];
+      if (mo && isValidIsoParts(+m[3], mo, +m[2])) return toIsoDateString(+m[3], mo, +m[2]);
     }
 
     return null;
   }
 
   function addMonthsToIso(baseIso, deltaMonths) {
-    const parsed = parseFlexibleDate(baseIso) || getTodayIsoLocal();
+    const parsed = parseFlexibleDate(baseIso) || getTodayIso();
     const [y0, m0, d0] = parsed.split('-').map(Number);
     const totalMonths = y0 * 12 + (m0 - 1) + deltaMonths;
     const nextYear = Math.floor(totalMonths / 12);
     const nextMonthZero = ((totalMonths % 12) + 12) % 12;
     const daysInNextMonth = new Date(Date.UTC(nextYear, nextMonthZero + 1, 0)).getUTCDate();
-    const nextDay = Math.min(d0, daysInNextMonth);
-    return toIsoDateString(nextYear, nextMonthZero + 1, nextDay);
+    return toIsoDateString(nextYear, nextMonthZero + 1, Math.min(d0, daysInNextMonth));
   }
 
   function setDateInputValue(inputEl, isoValue) {
@@ -479,14 +372,6 @@
     if (Number.isNaN(a) || Number.isNaN(b)) return null;
     return Math.round((b - a) / 86400000);
   }
-
-  const CAL_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>';
-
-  const CALENDAR_MONTH_LABELS = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
-  ];
 
   const calState = {
     popover: null,
@@ -513,20 +398,15 @@
     backdrop.className = 'doc-cal-backdrop';
     backdrop.addEventListener('click', closeCalendarPopover);
 
+    const monthOptions = CALENDAR_MONTH_LABELS.map((label, i) => `<option value="${i}">${label}</option>`).join('');
+    let yearOptions = '';
+    for (let y = 1950; y <= 2050; y += 1) yearOptions += `<option value="${y}">${y}</option>`;
+
     const pop = document.createElement('div');
     pop.className = 'doc-cal-popover';
     pop.hidden = true;
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', 'Select date');
-
-    const monthOptions = CALENDAR_MONTH_LABELS.map(
-      (label, idx) => `<option value="${idx}">${label}</option>`
-    ).join('');
-
-    const yearOptions = Array.from({ length: 101 }, (_, i) => 1950 + i)
-      .map((y) => `<option value="${y}">${y}</option>`)
-      .join('');
-
     pop.innerHTML = `
       <div class="doc-cal-header">
         <button type="button" class="doc-cal-nav-btn" data-cal-prev aria-label="Previous month">‹</button>
@@ -541,9 +421,7 @@
         <span class="date-quick-parsed" data-cal-parsed>DD/MM</span>
         <button type="button" class="date-chip date-chip--accent" data-cal-apply>Set</button>
       </div>
-      <div class="doc-cal-weekdays">
-        <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
-      </div>
+      <div class="doc-cal-weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
       <div class="doc-cal-days" data-cal-days></div>
       <div class="doc-cal-footer" data-cal-footer></div>
     `;
@@ -579,7 +457,6 @@
       calState.viewMonth = Number(monthSel.value);
       renderCalendarDays();
     });
-
     yearSel.addEventListener('change', () => {
       calState.viewYear = Number(yearSel.value);
       renderCalendarDays();
@@ -602,9 +479,7 @@
         showToast('Enter a valid date like 25/12/2030 or 15 Aug 2030.', 'warning');
         return;
       }
-      if (calState.activeInput) {
-        setDateInputValue(calState.activeInput, iso);
-      }
+      setDateInputValue(calState.activeInput, iso);
       closeCalendarPopover();
     }
 
@@ -617,15 +492,13 @@
     });
 
     document.addEventListener('click', (e) => {
-      if (!pop.hidden && !pop.contains(e.target) && e.target !== calState.activeTrigger && (!calState.activeTrigger || !calState.activeTrigger.contains(e.target))) {
+      const insideTrigger = calState.activeTrigger && calState.activeTrigger.contains(e.target);
+      if (!pop.hidden && !pop.contains(e.target) && e.target !== calState.activeTrigger && !insideTrigger) {
         closeCalendarPopover();
       }
     });
-
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !pop.hidden) {
-        closeCalendarPopover();
-      }
+      if (e.key === 'Escape' && !pop.hidden) closeCalendarPopover();
     });
 
     return pop;
@@ -633,29 +506,23 @@
 
   function renderCalendarDays() {
     const pop = ensureCalendarPopover();
-    const monthSel = pop.querySelector('[data-cal-month]');
-    const yearSel = pop.querySelector('[data-cal-year]');
-    const daysHost = pop.querySelector('[data-cal-days]');
-    const footerHost = pop.querySelector('[data-cal-footer]');
-
     const y = Math.min(2050, Math.max(1950, calState.viewYear));
     calState.viewYear = y;
     const m = calState.viewMonth;
-    monthSel.value = String(m);
-    yearSel.value = String(y);
+    pop.querySelector('[data-cal-month]').value = String(m);
+    pop.querySelector('[data-cal-year]').value = String(y);
 
-    const todayIso = getTodayIsoLocal();
+    const todayIso = getTodayIso();
     const selectedIso = (calState.activeInput && calState.activeInput.value) || '';
     const firstWeekday = new Date(Date.UTC(y, m, 1)).getUTCDay();
     const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-    const prevMonthLastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const prevMonthLast = new Date(Date.UTC(y, m, 0)).getUTCDate();
 
     const cells = [];
     for (let i = firstWeekday - 1; i >= 0; i -= 1) {
-      const d = prevMonthLastDay - i;
       const prevM = m === 0 ? 11 : m - 1;
       const prevY = m === 0 ? y - 1 : y;
-      cells.push({ iso: toIsoDateString(prevY, prevM + 1, d), day: d, outside: true });
+      cells.push({ iso: toIsoDateString(prevY, prevM + 1, prevMonthLast - i), day: prevMonthLast - i, outside: true });
     }
     for (let d = 1; d <= daysInMonth; d += 1) {
       cells.push({ iso: toIsoDateString(y, m + 1, d), day: d, outside: false });
@@ -667,76 +534,47 @@
       cells.push({ iso: toIsoDateString(nextY, nextM + 1, d), day: d, outside: true });
     }
 
+    const daysHost = pop.querySelector('[data-cal-days]');
     daysHost.innerHTML = cells
       .map((cell) => {
-        const cls = [
-          'doc-cal-day',
-          cell.outside ? 'is-outside' : '',
-          cell.iso === todayIso ? 'is-today' : '',
-          cell.iso === selectedIso ? 'is-selected' : '',
-        ]
-          .filter(Boolean)
-          .join(' ');
+        let cls = 'doc-cal-day';
+        if (cell.outside) cls += ' is-outside';
+        if (cell.iso === todayIso) cls += ' is-today';
+        if (cell.iso === selectedIso) cls += ' is-selected';
         return `<button type="button" class="${cls}" data-pick-iso="${cell.iso}">${cell.day}</button>`;
       })
       .join('');
 
     daysHost.querySelectorAll('[data-pick-iso]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const iso = btn.getAttribute('data-pick-iso');
-        if (calState.activeInput && iso) {
-          setDateInputValue(calState.activeInput, iso);
-        }
+        setDateInputValue(calState.activeInput, btn.getAttribute('data-pick-iso'));
         closeCalendarPopover();
       });
     });
 
     const presets =
       calState.activeRole === 'issue'
-        ? [
-            { label: 'Today', months: 0, accent: true },
-            { label: '-1 Yr', months: -12 },
-            { label: '-5 Yr', months: -60 },
-          ]
-        : [
-            { label: '+1 Yr', months: 12 },
-            { label: '+5 Yr', months: 60, accent: true },
-            { label: '+10 Yr', months: 120 },
-          ];
+        ? [{ label: 'Today', months: 0, accent: true }, { label: '-1 Yr', months: -12 }, { label: '-5 Yr', months: -60 }]
+        : [{ label: '+1 Yr', months: 12 }, { label: '+5 Yr', months: 60, accent: true }, { label: '+10 Yr', months: 120 }];
 
-    footerHost.innerHTML = `
-      <div class="date-chip-row">
-        ${presets
-          .map(
-            (p) =>
-              `<button type="button" class="date-chip ${p.accent ? 'date-chip--accent' : ''}" data-cal-preset="${p.months}">${p.label}</button>`
-          )
-          .join('')}
-      </div>
-      <button type="button" class="date-chip" data-cal-clear>Clear</button>
-    `;
+    const footerHost = pop.querySelector('[data-cal-footer]');
+    const presetHtml = presets
+      .map((p) => `<button type="button" class="date-chip ${p.accent ? 'date-chip--accent' : ''}" data-cal-preset="${p.months}">${p.label}</button>`)
+      .join('');
+    footerHost.innerHTML = `<div class="date-chip-row">${presetHtml}</div><button type="button" class="date-chip" data-cal-clear>Clear</button>`;
 
     footerHost.querySelectorAll('[data-cal-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const months = Number(btn.getAttribute('data-cal-preset'));
-        const base =
-          calState.activeRole === 'expiry' &&
-          calState.activePairRefs &&
-          calState.activePairRefs.issueEl &&
-          calState.activePairRefs.issueEl.value
-            ? calState.activePairRefs.issueEl.value
-            : getTodayIsoLocal();
-        if (calState.activeInput) {
-          setDateInputValue(calState.activeInput, addMonthsToIso(base, months));
-        }
+        const issueEl = calState.activePairRefs && calState.activePairRefs.issueEl;
+        const base = calState.activeRole === 'expiry' && issueEl && issueEl.value ? issueEl.value : getTodayIso();
+        setDateInputValue(calState.activeInput, addMonthsToIso(base, months));
         closeCalendarPopover();
       });
     });
 
     footerHost.querySelector('[data-cal-clear]').addEventListener('click', () => {
-      if (calState.activeInput) {
-        setDateInputValue(calState.activeInput, '');
-      }
+      setDateInputValue(calState.activeInput, '');
       closeCalendarPopover();
     });
   }
@@ -753,7 +591,7 @@
     calState.activeRole = role;
     calState.activePairRefs = pairRefs;
 
-    const currentIso = parseFlexibleDate(inputEl.value) || getTodayIsoLocal();
+    const currentIso = parseFlexibleDate(inputEl.value) || getTodayIso();
     const [y, m] = currentIso.split('-').map(Number);
     calState.viewYear = y;
     calState.viewMonth = m - 1;
@@ -769,14 +607,14 @@
     calState.backdrop.classList.add('is-open');
 
     const rect = (inputEl.closest('.date-input-shell') || inputEl).getBoundingClientRect();
-    const popWidth = pop.offsetWidth || 316;
-    const popHeight = pop.offsetHeight || 360;
-    const left = Math.min(Math.max(12, rect.left), global.innerWidth - popWidth - 12);
+    const popW = pop.offsetWidth || 316;
+    const popH = pop.offsetHeight || 360;
+    const left = Math.min(Math.max(12, rect.left), global.innerWidth - popW - 12);
     const spaceBelow = global.innerHeight - rect.bottom;
     const top =
-      spaceBelow >= popHeight + 12 || spaceBelow >= rect.top
-        ? Math.min(rect.bottom + 6, global.innerHeight - popHeight - 12)
-        : Math.max(12, rect.top - popHeight - 6);
+      spaceBelow >= popH + 12 || spaceBelow >= rect.top
+        ? Math.min(rect.bottom + 6, global.innerHeight - popH - 12)
+        : Math.max(12, rect.top - popH - 6);
 
     pop.style.left = `${left}px`;
     pop.style.top = `${top}px`;
@@ -786,7 +624,6 @@
     if (!inputEl || inputEl.dataset.dateEnhanced === 'true') return;
     inputEl.dataset.dateEnhanced = 'true';
 
-    // Wrap input inside .date-input-shell with DocuAlert branded calendar button
     const shell = document.createElement('div');
     shell.className = 'date-input-shell';
     inputEl.parentNode.insertBefore(shell, inputEl);
@@ -805,26 +642,23 @@
 
     const bar = document.createElement('div');
     bar.className = 'date-power-bar';
-
     const chipRow = document.createElement('div');
     chipRow.className = 'date-chip-row';
 
     if (role === 'issue') {
-      [
+      const presets = [
         { label: 'Today', months: 0, accent: true },
         { label: '-1 Yr', months: -12 },
         { label: '-5 Yr', months: -60 },
-      ].forEach((preset) => {
+      ];
+      for (const preset of presets) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `date-chip ${preset.accent ? 'date-chip--accent' : ''}`;
         btn.textContent = preset.label;
-        btn.addEventListener('click', () => {
-          setDateInputValue(inputEl, addMonthsToIso(getTodayIsoLocal(), preset.months));
-        });
+        btn.addEventListener('click', () => setDateInputValue(inputEl, addMonthsToIso(getTodayIso(), preset.months)));
         chipRow.appendChild(btn);
-      });
-
+      }
       const clearBtn = document.createElement('button');
       clearBtn.type = 'button';
       clearBtn.className = 'date-chip';
@@ -833,34 +667,32 @@
       chipRow.appendChild(clearBtn);
       bar.appendChild(chipRow);
     } else {
-      [
+      const presets = [
         { label: '+6 Mo', months: 6 },
         { label: '+1 Yr', months: 12 },
         { label: '+2 Yr', months: 24 },
         { label: '+5 Yr', months: 60, accent: true },
         { label: '+10 Yr', months: 120 },
-      ].forEach((preset) => {
+      ];
+      for (const preset of presets) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `date-chip ${preset.accent ? 'date-chip--accent' : ''}`;
         btn.textContent = preset.label;
         btn.addEventListener('click', () => {
-          const base = (pairRefs.issueEl && pairRefs.issueEl.value) || getTodayIsoLocal();
+          const base = (pairRefs.issueEl && pairRefs.issueEl.value) || getTodayIso();
           setDateInputValue(inputEl, addMonthsToIso(base, preset.months));
         });
         chipRow.appendChild(btn);
-      });
-
+      }
       const liveHint = document.createElement('span');
       liveHint.className = 'date-live-hint';
       pairRefs.liveHintEl = liveHint;
       bar.append(chipRow, liveHint);
     }
 
-    // Paste flexible date directly into native date input (e.g. 25/12/2030 or 15 Aug 2030)
     inputEl.addEventListener('paste', (e) => {
-      const pasted = e.clipboardData && e.clipboardData.getData('text');
-      const iso = parseFlexibleDate(pasted);
+      const iso = parseFlexibleDate(e.clipboardData && e.clipboardData.getData('text'));
       if (iso) {
         e.preventDefault();
         setDateInputValue(inputEl, iso);
@@ -891,7 +723,7 @@
       return;
     }
 
-    const daysLeft = diffIsoDays(getTodayIsoLocal(), expiryVal);
+    const daysLeft = diffIsoDays(getTodayIso(), expiryVal);
     if (daysLeft === null) return;
 
     let statusText = '';
@@ -917,18 +749,17 @@
         statusText += spanDays >= 365 ? ` • ${spanYrs} yr validity` : ` • ${spanDays}d validity`;
       }
     }
-
     hintEl.textContent = statusText;
   }
 
   const registeredDatePairs = [];
 
   function refreshDatePowerBars(scopeEl) {
-    registeredDatePairs.forEach((pairRefs) => {
+    for (const pairRefs of registeredDatePairs) {
       if (!scopeEl || (pairRefs.expiryEl && scopeEl.contains(pairRefs.expiryEl))) {
         updatePairLiveHint(pairRefs);
       }
-    });
+    }
   }
 
   function initDatePowerBars() {
@@ -939,30 +770,29 @@
       { issueId: 'renew-issue-date', expiryId: 'renew-expiry-date' },
     ];
 
-    specs.forEach(({ issueId, expiryId }) => {
+    for (const { issueId, expiryId } of specs) {
       const issueEl = document.getElementById(issueId);
       const expiryEl = document.getElementById(expiryId);
-      if (!expiryEl && !issueEl) return;
+      if (!expiryEl && !issueEl) continue;
 
       const pairRefs = { issueEl, expiryEl, liveHintEl: null };
       if (issueEl) {
         attachDateFieldEnhancer(issueEl, 'issue', pairRefs);
-        ['input', 'change'].forEach((ev) =>
-          issueEl.addEventListener(ev, () => updatePairLiveHint(pairRefs))
-        );
+        issueEl.addEventListener('input', () => updatePairLiveHint(pairRefs));
+        issueEl.addEventListener('change', () => updatePairLiveHint(pairRefs));
       }
       if (expiryEl) {
         attachDateFieldEnhancer(expiryEl, 'expiry', pairRefs);
-        ['input', 'change'].forEach((ev) =>
-          expiryEl.addEventListener(ev, () => updatePairLiveHint(pairRefs))
-        );
+        expiryEl.addEventListener('input', () => updatePairLiveHint(pairRefs));
+        expiryEl.addEventListener('change', () => updatePairLiveHint(pairRefs));
       }
 
       registeredDatePairs.push(pairRefs);
       updatePairLiveHint(pairRefs);
-    });
+    }
   }
 
+  // --- Pagination Helpers ---
   function paginate(items, requestedPage = 1, pageSize = 5) {
     const list = Array.isArray(items) ? items : [];
     const size = Math.max(1, Number(pageSize) || 5);
@@ -985,7 +815,9 @@
 
   function buildPageNumbers(current, total) {
     if (total <= 7) {
-      return Array.from({ length: total }, (_, i) => i + 1);
+      const all = [];
+      for (let i = 1; i <= total; i += 1) all.push(i);
+      return all;
     }
     const pages = [1];
     const left = Math.max(2, current - 1);
@@ -999,13 +831,7 @@
 
   function renderPagination(containerEl, meta, options = {}) {
     if (!containerEl || !meta) return;
-    const {
-      onPageChange,
-      onPageSizeChange,
-      pageSizeOptions = [5, 10, 20],
-      alwaysShow = false,
-      itemLabel = 'items',
-    } = options;
+    const { onPageChange, onPageSizeChange, pageSizeOptions = [5, 10, 20], alwaysShow = false, itemLabel = 'items' } = options;
 
     if (meta.totalItems === 0 || (!alwaysShow && meta.totalPages <= 1)) {
       containerEl.hidden = true;
@@ -1016,29 +842,25 @@
     containerEl.hidden = false;
     const pages = buildPageNumbers(meta.page, meta.totalPages);
 
-    const sizeSelectorHtml = onPageSizeChange
-      ? `<select class="pagination-size-select" aria-label="Items per page">
-          ${pageSizeOptions
-            .map(
-              (sz) =>
-                `<option value="${sz}" ${sz === meta.pageSize ? 'selected' : ''}>${sz} / page</option>`
-            )
-            .join('')}
-        </select>`
-      : '';
+    let sizeSelectorHtml = '';
+    if (onPageSizeChange) {
+      const opts = pageSizeOptions
+        .map((sz) => `<option value="${sz}" ${sz === meta.pageSize ? 'selected' : ''}>${sz} / page</option>`)
+        .join('');
+      sizeSelectorHtml = `<select class="pagination-size-select" aria-label="Items per page">${opts}</select>`;
+    }
 
     const pagesHtml = pages
-      .map((p) =>
-        p === '...'
-          ? '<span class="pagination-ellipsis" aria-hidden="true">…</span>'
-          : `<button type="button" class="pagination-btn ${p === meta.page ? 'is-active' : ''}" data-page="${p}" ${p === meta.page ? 'aria-current="page"' : ''}>${p}</button>`
-      )
+      .map((p) => {
+        if (p === '...') return '<span class="pagination-ellipsis" aria-hidden="true">…</span>';
+        const activeCls = p === meta.page ? 'is-active' : '';
+        const ariaCurr = p === meta.page ? 'aria-current="page"' : '';
+        return `<button type="button" class="pagination-btn ${activeCls}" data-page="${p}" ${ariaCurr}>${p}</button>`;
+      })
       .join('');
 
     containerEl.innerHTML = `
-      <div class="pagination-info">
-        Showing <strong>${meta.start}–${meta.end}</strong> of <strong>${meta.totalItems}</strong> ${escapeHtml(itemLabel)}
-      </div>
+      <div class="pagination-info">Showing <strong>${meta.start}–${meta.end}</strong> of <strong>${meta.totalItems}</strong> ${escapeHtml(itemLabel)}</div>
       <div class="pagination-controls">
         ${sizeSelectorHtml}
         <button type="button" class="pagination-btn" data-page="${meta.page - 1}" ${meta.page <= 1 ? 'disabled' : ''} aria-label="Previous page">‹ Prev</button>
@@ -1050,21 +872,18 @@
     containerEl.querySelectorAll('[data-page]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.disabled || typeof onPageChange !== 'function') return;
-        const targetPage = Number(btn.getAttribute('data-page'));
-        if (targetPage >= 1 && targetPage <= meta.totalPages && targetPage !== meta.page) {
-          onPageChange(targetPage);
-        }
+        const target = Number(btn.getAttribute('data-page'));
+        if (target >= 1 && target <= meta.totalPages && target !== meta.page) onPageChange(target);
       });
     });
 
     const sizeSelect = containerEl.querySelector('.pagination-size-select');
     if (sizeSelect && typeof onPageSizeChange === 'function') {
-      sizeSelect.addEventListener('change', () => {
-        onPageSizeChange(Number(sizeSelect.value));
-      });
+      sizeSelect.addEventListener('change', () => onPageSizeChange(Number(sizeSelect.value)));
     }
   }
 
+  // --- Modal Helpers ---
   function openModal(modalId) {
     const backdrop = document.getElementById(modalId);
     if (!backdrop) return;
@@ -1076,33 +895,23 @@
 
   function closeModal(modalId) {
     const backdrop = document.getElementById(modalId);
-    if (backdrop) {
-      backdrop.hidden = true;
-    }
+    if (backdrop) backdrop.hidden = true;
   }
 
   function bindModalClose(modalId) {
     const backdrop = document.getElementById(modalId);
     if (!backdrop) return;
-
     backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop || e.target.closest('[data-close-modal]')) {
-        closeModal(modalId);
-      }
+      if (e.target === backdrop || e.target.closest('[data-close-modal]')) closeModal(modalId);
     });
-
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !backdrop.hidden) {
-        closeModal(modalId);
-      }
+      if (e.key === 'Escape' && !backdrop.hidden) closeModal(modalId);
     });
   }
 
+  // --- Auth Guard, Sidebar Account & Mobile Bottom Navigation ---
   function getInitials(name) {
-    const parts = String(name || 'U')
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
+    const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) return 'U';
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
@@ -1130,9 +939,7 @@
       </div>
       <button type="button" class="sidebar-logout-btn" id="sidebar-logout-btn" title="Sign Out" aria-label="Sign Out">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-          <polyline points="16 17 21 12 16 7" />
-          <line x1="21" y1="12" x2="9" y2="12" />
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
         </svg>
       </button>
     `;
@@ -1141,12 +948,7 @@
     if (logoutBtn) {
       logoutBtn.addEventListener('click', async () => {
         logoutBtn.disabled = true;
-        if (
-          global.docuAlertDesktop &&
-          typeof global.docuAlertDesktop.setSessionToken === 'function'
-        ) {
-          global.docuAlertDesktop.setSessionToken('');
-        }
+        syncDesktopToken('');
         await global.DocuAlertAPI.logout();
         global.location.replace('login.html');
       });
@@ -1156,47 +958,22 @@
   function enforceAuthGuard() {
     if (!global.DocuAlertAPI) return false;
     const token = global.DocuAlertAPI.getAuthToken();
-    const currentFile =
-      (global.location.pathname.split('/').pop() || 'index.html') +
-      (global.location.search || '');
+    const currentFile = (global.location.pathname.split('/').pop() || 'index.html') + (global.location.search || '');
 
     if (!token) {
-      if (
-        global.docuAlertDesktop &&
-        typeof global.docuAlertDesktop.setSessionToken === 'function'
-      ) {
-        global.docuAlertDesktop.setSessionToken('');
-      }
-      global.location.replace(
-        `login.html?next=${encodeURIComponent(currentFile)}`
-      );
+      syncDesktopToken('');
+      global.location.replace(`login.html?next=${encodeURIComponent(currentFile)}`);
       return false;
     }
 
-    if (
-      global.docuAlertDesktop &&
-      typeof global.docuAlertDesktop.setSessionToken === 'function'
-    ) {
-      global.docuAlertDesktop.setSessionToken(token);
-    }
-
+    syncDesktopToken(token);
     global.DocuAlertAPI.getCurrentUser()
-      .then((user) => {
-        renderSidebarAccount(user);
-      })
+      .then((user) => renderSidebarAccount(user))
       .catch(() => {
-        if (
-          global.docuAlertDesktop &&
-          typeof global.docuAlertDesktop.setSessionToken === 'function'
-        ) {
-          global.docuAlertDesktop.setSessionToken('');
-        }
+        syncDesktopToken('');
         global.DocuAlertAPI.clearAuthToken();
-        global.location.replace(
-          `login.html?next=${encodeURIComponent(currentFile)}`
-        );
+        global.location.replace(`login.html?next=${encodeURIComponent(currentFile)}`);
       });
-
     return true;
   }
 
@@ -1209,46 +986,17 @@
     nav.setAttribute('aria-label', 'Mobile navigation');
 
     const items = [
-      {
-        key: 'dashboard',
-        href: 'index.html',
-        label: 'Home',
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>',
-      },
-      {
-        key: 'upload',
-        href: 'upload.html',
-        label: 'Upload',
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>',
-      },
-      {
-        key: 'gallery',
-        href: 'gallery.html',
-        label: 'Vault',
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>',
-      },
-      {
-        key: 'reminders',
-        href: 'reminders.html',
-        label: 'Alerts',
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>',
-      },
-      {
-        key: 'settings',
-        href: 'settings.html',
-        label: 'Settings',
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>',
-      },
+      { key: 'dashboard', href: 'index.html', label: 'Home', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>' },
+      { key: 'upload', href: 'upload.html', label: 'Upload', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>' },
+      { key: 'gallery', href: 'gallery.html', label: 'Vault', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>' },
+      { key: 'reminders', href: 'reminders.html', label: 'Alerts', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>' },
+      { key: 'settings', href: 'settings.html', label: 'Settings', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>' },
     ];
 
     nav.innerHTML = items
       .map(
-        (item) => `
-        <a href="${item.href}" class="mobile-nav-item ${item.key === activeNavKey ? 'is-active' : ''}">
-          ${item.icon}
-          <span>${item.label}</span>
-        </a>
-      `
+        (item) =>
+          `<a href="${item.href}" class="mobile-nav-item ${item.key === activeNavKey ? 'is-active' : ''}">${item.icon}<span>${item.label}</span></a>`
       )
       .join('');
 
@@ -1256,24 +1004,19 @@
   }
 
   function initShell(activeNavKey) {
-    initTheme();
+    if (global.DocuAlertTheme) global.DocuAlertTheme.initButton();
     initMobileDrawer();
     renderMobileBottomNav(activeNavKey);
     initDatePowerBars();
 
-    if (!enforceAuthGuard()) {
-      return;
-    }
+    if (!enforceAuthGuard()) return;
 
     initNotificationDrawer();
     refreshSidebarHealth();
 
     if (activeNavKey) {
       document.querySelectorAll('.nav-link[data-nav]').forEach((link) => {
-        link.classList.toggle(
-          'is-active',
-          link.getAttribute('data-nav') === activeNavKey
-        );
+        link.classList.toggle('is-active', link.getAttribute('data-nav') === activeNavKey);
       });
     }
   }
@@ -1281,6 +1024,8 @@
   global.DocuAlertUI = {
     escapeHtml,
     formatBytes,
+    getTodayIso,
+    loadStorageSummary,
     parseFlexibleDate,
     refreshDatePowerBars,
     paginate,

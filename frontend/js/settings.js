@@ -1,5 +1,7 @@
 /**
- * DocuAlert Settings & Security Profile Controller
+ * Settings & Security Profile Page Script
+ * Loads/saves contact info, channel switches, and Owner Vault PIN, shows /api/health
+ * service tiles, locks active Vault sessions, and triggers Test High-Priority Alerts.
  */
 (function initSettingsPage(global) {
   'use strict';
@@ -20,16 +22,15 @@
     }
   }
 
-  function updateHeroSecuritySnapshot(user, health, services) {
-    const aesHero = document.getElementById('hero-status-aes');
-    const r2Hero = document.getElementById('hero-status-r2');
-    const pinHero = document.getElementById('hero-status-pin');
-    const dbHero = document.getElementById('hero-status-db');
-
-    if (aesHero) aesHero.textContent = services.encryptionKeyConfigured ? 'AES-256' : 'Missing';
-    if (r2Hero) r2Hero.textContent = services.r2Configured ? 'Connected' : 'Pending';
-    if (pinHero) pinHero.textContent = user.vaultLockEnabled ? 'Enabled' : 'Optional';
-    if (dbHero) dbHero.textContent = services.d1Configured ? 'D1 SQL' : 'Local';
+  function updateHeroSecuritySnapshot(user, services) {
+    const set = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+    set('hero-status-aes', services.encryptionKeyConfigured ? 'AES-256' : 'Missing');
+    set('hero-status-r2', services.r2Configured ? 'Connected' : 'Pending');
+    set('hero-status-pin', user.vaultLockEnabled ? 'Enabled' : 'Optional');
+    set('hero-status-db', services.d1Configured ? 'D1 SQL' : 'Local');
   }
 
   async function loadProfileAndHealth() {
@@ -46,43 +47,24 @@
       document.getElementById('vault-lock-enabled').checked = Boolean(user.vaultLockEnabled);
       document.getElementById('vault-new-pin').value = '';
 
-      document.getElementById('pin-status-hint').textContent = user.hasPinConfigured
-        ? user.vaultLockEnabled
+      let pinHint = 'No Vault PIN configured yet.';
+      if (user.hasPinConfigured) {
+        pinHint = user.vaultLockEnabled
           ? 'Vault PIN is active — decryption requires PIN verification.'
-          : 'Vault PIN is configured (currently disabled).'
-        : 'No Vault PIN configured yet.';
+          : 'Vault PIN is configured (currently disabled).';
+      }
+      document.getElementById('pin-status-hint').textContent = pinHint;
 
       const services = (health && health.services) || {};
-      updateHeroSecuritySnapshot(user, health, services);
-      setStatusBadge(
-        'status-aes-badge',
-        services.encryptionKeyConfigured,
-        'Active',
-        'Set Key in .env'
-      );
-      setStatusBadge(
-        'status-r2-badge',
-        services.r2Configured,
-        'Configured',
-        'Set R2 in .env'
-      );
-      setStatusBadge(
-        'status-email-badge',
-        services.emailConfigured,
-        'Ready',
-        'Optional (.env)'
-      );
-      setStatusBadge(
-        'status-sms-badge',
-        services.smsConfigured,
-        'Live Gateway',
-        'Demo Audit Mode'
-      );
+      updateHeroSecuritySnapshot(user, services);
+      setStatusBadge('status-aes-badge', services.encryptionKeyConfigured, 'Active', 'Set Key in .env');
+      setStatusBadge('status-r2-badge', services.r2Configured, 'Configured', 'Set R2 in .env');
+      setStatusBadge('status-email-badge', services.emailConfigured, 'Ready', 'Optional (.env)');
+      setStatusBadge('status-sms-badge', services.smsConfigured, 'Live Gateway', 'Demo Audit Mode');
 
-      document.getElementById('status-sms-provider-text').textContent =
-        services.smsConfigured
-          ? `Provider: ${services.smsProvider || 'twilio'} (live delivery active)`
-          : `Provider: ${services.smsProvider || 'demo'} (logs SMS payload in Reminders Audit)`;
+      document.getElementById('status-sms-provider-text').textContent = services.smsConfigured
+        ? `Provider: ${services.smsProvider || 'twilio'} (live delivery active)`
+        : `Provider: ${services.smsProvider || 'demo'} (logs SMS payload in Reminders Audit)`;
     } catch (err) {
       UI.showToast(err.message || 'Failed to load settings.', 'error');
     }
@@ -96,7 +78,6 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-
       const payload = {
         name: document.getElementById('user-name').value.trim(),
         email: document.getElementById('user-email').value.trim(),
@@ -109,15 +90,11 @@
           sms: document.getElementById('pref-sms').checked,
         },
       };
-
       const newPin = document.getElementById('vault-new-pin').value.trim();
-      if (newPin) {
-        payload.vaultPin = newPin;
-      }
+      if (newPin) payload.vaultPin = newPin;
 
       saveBtn.disabled = true;
       saveBtn.textContent = 'Saving...';
-
       try {
         await API.updateUser(payload);
         UI.showToast('Settings saved cleanly.', 'success');
@@ -147,8 +124,12 @@
       try {
         const record = await API.sendTestNotification();
         await UI.refreshNotificationsBell();
-
         const sms = record.channels && record.channels.sms;
+        const smsBubble =
+          sms && sms.payload
+            ? `<div class="sms-payload-bubble"><strong>SMS → ${UI.escapeHtml(sms.to)}</strong><br />${UI.escapeHtml(sms.payload)}</div>`
+            : '';
+
         resultEl.hidden = false;
         resultEl.innerHTML = `
           <div class="smart-box">
@@ -157,11 +138,7 @@
               ${UI.renderPriorityBadge(record.priority)}
             </div>
             <div class="badge-row">${UI.renderChannelChips(record.channels)}</div>
-            ${
-              sms && sms.payload
-                ? `<div class="sms-payload-bubble"><strong>SMS → ${UI.escapeHtml(sms.to)}</strong><br />${UI.escapeHtml(sms.payload)}</div>`
-                : ''
-            }
+            ${smsBubble}
           </div>
         `;
         UI.showToast('Test High-Priority alert dispatched! Check bell & audit log.', 'success');

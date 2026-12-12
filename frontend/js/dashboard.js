@@ -1,7 +1,7 @@
 /**
- * DocuAlert Expiry Dashboard Controller
- * Connects KPI cards, Expired Action Banner, Expiry Radar Table,
- * High-Priority Watchlist (Email + SMS), Quick Renew Modal, and Manual Reminder Check.
+ * Expiry Dashboard Page Script
+ * Displays KPI counters, Vault Health bar, Expired banner, Expiry Radar table/mobile cards,
+ * High-Priority Watchlist, Category Breakdown, Quick Renew modal, and manual Reminder Check.
  */
 (function initDashboardPage(global) {
   'use strict';
@@ -11,18 +11,9 @@
 
   const state = {
     allDocuments: [],
-    dashboard: null,
     activeStatusFilter: 'All',
     searchQuery: '',
   };
-
-  function getTodayIso() {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
 
   function renderKpis(counts) {
     const total = counts.total || 0;
@@ -37,7 +28,6 @@
     document.getElementById('kpi-sensitive-meta').textContent =
       `${counts.sensitive || 0} sensitive • AES-256 encrypted`;
 
-    // Update Executive Hero Vault Health Ratio Bar
     const summaryEl = document.getElementById('vault-health-summary');
     const validSeg = document.getElementById('health-seg-valid');
     const soonSeg = document.getElementById('health-seg-soon');
@@ -48,31 +38,29 @@
       if (validSeg) validSeg.style.width = '100%';
       if (soonSeg) soonSeg.style.width = '0%';
       if (expSeg) expSeg.style.width = '0%';
-    } else {
-      const validPct = Math.round((valid / total) * 100);
-      const soonPct = Math.round((soon / total) * 100);
-      const expPct = Math.max(0, 100 - validPct - soonPct);
-
-      if (summaryEl) {
-        summaryEl.textContent = `${validPct}% Valid • ${soon} Expiring Soon • ${expired} Expired`;
-      }
-      if (validSeg) validSeg.style.width = `${validPct}%`;
-      if (soonSeg) soonSeg.style.width = `${soonPct}%`;
-      if (expSeg) expSeg.style.width = `${expPct}%`;
+      return;
     }
+
+    const validPct = Math.round((valid / total) * 100);
+    const soonPct = Math.round((soon / total) * 100);
+    const expPct = Math.max(0, 100 - validPct - soonPct);
+
+    if (summaryEl) summaryEl.textContent = `${validPct}% Valid • ${soon} Expiring Soon • ${expired} Expired`;
+    if (validSeg) validSeg.style.width = `${validPct}%`;
+    if (soonSeg) soonSeg.style.width = `${soonPct}%`;
+    if (expSeg) expSeg.style.width = `${expPct}%`;
   }
 
   function updateHeroGreeting(user) {
     const heading = document.getElementById('hero-greeting');
     if (!heading) return;
     const hour = new Date().getHours();
-    const part =
-      hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-    const firstName =
-      user && user.name ? String(user.name).trim().split(/\s+/)[0] : '';
-    heading.textContent = firstName
-      ? `${part}, ${firstName}`
-      : 'Your Encrypted Document Vault';
+    let part = 'Good evening';
+    if (hour < 12) part = 'Good morning';
+    else if (hour < 18) part = 'Good afternoon';
+
+    const firstName = user && user.name ? String(user.name).trim().split(/\s+/)[0] : '';
+    heading.textContent = firstName ? `${part}, ${firstName}` : 'Your Encrypted Document Vault';
   }
 
   function renderExpiredBanner(expiredDocs) {
@@ -103,9 +91,7 @@
           </div>
           <div class="badge-row">
             ${UI.renderPriorityBadge(doc.priority)}
-            <button type="button" class="btn btn-danger btn-sm" data-open-renew="${UI.escapeHtml(doc.id)}">
-              Renew Now
-            </button>
+            <button type="button" class="btn btn-danger btn-sm" data-open-renew="${UI.escapeHtml(doc.id)}">Renew Now</button>
           </div>
         </div>
       `
@@ -114,24 +100,21 @@
   }
 
   function getFilteredDocuments() {
-    let items = [...state.allDocuments];
-
-    if (state.activeStatusFilter !== 'All') {
-      items = items.filter((d) => d.status === state.activeStatusFilter);
-    }
-
-    if (state.searchQuery) {
-      const q = state.searchQuery.toLowerCase();
-      items = items.filter(
-        (d) =>
+    const q = state.searchQuery.toLowerCase();
+    const matched = [];
+    for (const d of state.allDocuments) {
+      if (state.activeStatusFilter !== 'All' && d.status !== state.activeStatusFilter) continue;
+      if (q) {
+        const hit =
           d.name.toLowerCase().includes(q) ||
           d.documentType.toLowerCase().includes(q) ||
           d.category.toLowerCase().includes(q) ||
-          (d.connectionNote || '').toLowerCase().includes(q)
-      );
+          (d.connectionNote || '').toLowerCase().includes(q);
+        if (!hit) continue;
+      }
+      matched.push(d);
     }
-
-    return items;
+    return matched;
   }
 
   function renderDocumentsTable() {
@@ -140,8 +123,7 @@
     const docs = getFilteredDocuments();
 
     if (docs.length === 0) {
-      const isFiltered =
-        state.activeStatusFilter !== 'All' || Boolean(state.searchQuery);
+      const isFiltered = state.activeStatusFilter !== 'All' || Boolean(state.searchQuery);
       const emptyMarkup = `
         <div class="empty-state">
           <div class="empty-state-icon" aria-hidden="true">
@@ -150,18 +132,12 @@
             </svg>
           </div>
           <h3>${isFiltered ? 'No matching documents' : 'Your Encrypted Vault is Empty'}</h3>
-          <p>
-            ${
-              isFiltered
-                ? 'Try clearing the status filter or search query.'
-                : 'Upload your Passport, NID, Driving License, or Certificates with mandatory AES-256 encryption to start tracking expiry alerts.'
-            }
-          </p>
-          ${
+          <p>${
             isFiltered
-              ? ''
-              : '<a href="upload.html" class="btn btn-primary btn-sm">Upload First Document</a>'
-          }
+              ? 'Try clearing the status filter or search query.'
+              : 'Upload your Passport, NID, Driving License, or Certificates with mandatory AES-256 encryption to start tracking expiry alerts.'
+          }</p>
+          ${isFiltered ? '' : '<a href="upload.html" class="btn btn-primary btn-sm">Upload First Document</a>'}
         </div>
       `;
       tbody.innerHTML = `<tr><td colspan="6">${emptyMarkup}</td></tr>`;
@@ -169,98 +145,61 @@
       return;
     }
 
-    tbody.innerHTML = docs
-      .map((doc) => {
-        const sensitiveBadge = doc.isSensitive
-          ? '<span class="badge badge-sensitive" title="Sensitive AES-256 Protected">Sensitive</span>'
-          : '';
-        const countdown = UI.formatCountdown(doc.daysRemaining, doc.status);
-        const expiryDisplay = doc.expiryDate ? doc.expiryDate : '—';
-        const showRenew =
-          doc.status === 'Expired' || doc.status === 'Expiring Soon';
+    const rowsHtml = [];
+    const mobileHtml = [];
 
-        return `
-          <tr>
-            <td>
-              <div class="doc-cell-title">
-                <span>${UI.escapeHtml(doc.name)}</span>
-                ${sensitiveBadge}
-              </div>
-              <div class="doc-cell-sub">
-                ${UI.escapeHtml(doc.documentType)}${doc.connectionNote ? ` • ${UI.escapeHtml(doc.connectionNote)}` : ''}
-              </div>
-            </td>
-            <td><span class="badge badge-neutral">${UI.escapeHtml(doc.category)}</span></td>
-            <td>${UI.renderPriorityBadge(doc.priority)}</td>
-            <td>
-              <div class="mono">${UI.escapeHtml(expiryDisplay)}</div>
-              <div class="doc-cell-sub mono">${UI.escapeHtml(countdown)}</div>
-            </td>
-            <td>${UI.renderStatusBadge(doc.status)}</td>
-            <td>
-              <div class="table-actions">
-                ${
-                  showRenew
-                    ? `<button type="button" class="btn btn-primary btn-sm" data-open-renew="${UI.escapeHtml(doc.id)}">Renew</button>`
-                    : ''
-                }
-                <a href="gallery.html?doc=${encodeURIComponent(doc.id)}" class="btn btn-secondary btn-sm">View</a>
-              </div>
-            </td>
-          </tr>
-        `;
-      })
-      .join('');
+    for (const doc of docs) {
+      const sensitiveBadge = doc.isSensitive ? '<span class="badge badge-sensitive" title="Sensitive AES-256 Protected">Sensitive</span>' : '';
+      const countdown = UI.formatCountdown(doc.daysRemaining, doc.status);
+      const showRenew = doc.status === 'Expired' || doc.status === 'Expiring Soon';
+      const noteText = doc.connectionNote ? ` • ${UI.escapeHtml(doc.connectionNote)}` : '';
+      const renewDesktopBtn = showRenew ? `<button type="button" class="btn btn-primary btn-sm" data-open-renew="${UI.escapeHtml(doc.id)}">Renew</button>` : '';
+      const renewMobileBtn = showRenew ? `<button type="button" class="btn btn-primary btn-sm" data-open-renew="${UI.escapeHtml(doc.id)}">Renew Now</button>` : '';
 
-    if (mobileList) {
-      mobileList.innerHTML = docs
-        .map((doc) => {
-          const sensitiveBadge = doc.isSensitive
-            ? '<span class="badge badge-sensitive">Sensitive</span>'
-            : '';
-          const countdown = UI.formatCountdown(doc.daysRemaining, doc.status);
-          const expiryDisplay = doc.expiryDate ? doc.expiryDate : 'No Expiry';
-          const showRenew =
-            doc.status === 'Expired' || doc.status === 'Expiring Soon';
+      rowsHtml.push(`
+        <tr>
+          <td>
+            <div class="doc-cell-title"><span>${UI.escapeHtml(doc.name)}</span>${sensitiveBadge}</div>
+            <div class="doc-cell-sub">${UI.escapeHtml(doc.documentType)}${noteText}</div>
+          </td>
+          <td><span class="badge badge-neutral">${UI.escapeHtml(doc.category)}</span></td>
+          <td>${UI.renderPriorityBadge(doc.priority)}</td>
+          <td><div class="mono">${UI.escapeHtml(doc.expiryDate || '—')}</div><div class="doc-cell-sub mono">${UI.escapeHtml(countdown)}</div></td>
+          <td>${UI.renderStatusBadge(doc.status)}</td>
+          <td><div class="table-actions">${renewDesktopBtn}<a href="gallery.html?doc=${encodeURIComponent(doc.id)}" class="btn btn-secondary btn-sm">View</a></div></td>
+        </tr>
+      `);
 
-          return `
-            <article class="radar-mobile-card">
-              <div class="radar-mobile-card-top">
-                <div style="min-width: 0;">
-                  <div class="radar-mobile-card-title">${UI.escapeHtml(doc.name)}</div>
-                  <div class="radar-mobile-card-sub">
-                    ${UI.escapeHtml(doc.documentType)} • ${UI.escapeHtml(doc.category)}
-                  </div>
-                </div>
-                ${UI.renderStatusBadge(doc.status)}
-              </div>
-
-              <div class="badge-row">
-                ${UI.renderPriorityBadge(doc.priority)}
-                ${sensitiveBadge}
-                <span class="badge badge-neutral mono">${UI.escapeHtml(expiryDisplay)}</span>
-                <span class="badge badge-neutral mono">${UI.escapeHtml(countdown)}</span>
-              </div>
-
-              <div class="radar-mobile-card-actions">
-                ${
-                  showRenew
-                    ? `<button type="button" class="btn btn-primary btn-sm" data-open-renew="${UI.escapeHtml(doc.id)}">Renew Now</button>`
-                    : ''
-                }
-                <a href="gallery.html?doc=${encodeURIComponent(doc.id)}" class="btn btn-secondary btn-sm">Decrypt &amp; View</a>
-              </div>
-            </article>
-          `;
-        })
-        .join('');
+      mobileHtml.push(`
+        <article class="radar-mobile-card">
+          <div class="radar-mobile-card-top">
+            <div style="min-width: 0;">
+              <div class="radar-mobile-card-title">${UI.escapeHtml(doc.name)}</div>
+              <div class="radar-mobile-card-sub">${UI.escapeHtml(doc.documentType)} • ${UI.escapeHtml(doc.category)}</div>
+            </div>
+            ${UI.renderStatusBadge(doc.status)}
+          </div>
+          <div class="badge-row">
+            ${UI.renderPriorityBadge(doc.priority)}
+            ${doc.isSensitive ? '<span class="badge badge-sensitive">Sensitive</span>' : ''}
+            <span class="badge badge-neutral mono">${UI.escapeHtml(doc.expiryDate || 'No Expiry')}</span>
+            <span class="badge badge-neutral mono">${UI.escapeHtml(countdown)}</span>
+          </div>
+          <div class="radar-mobile-card-actions">
+            ${renewMobileBtn}
+            <a href="gallery.html?doc=${encodeURIComponent(doc.id)}" class="btn btn-secondary btn-sm">Decrypt &amp; View</a>
+          </div>
+        </article>
+      `);
     }
+
+    tbody.innerHTML = rowsHtml.join('');
+    if (mobileList) mobileList.innerHTML = mobileHtml.join('');
   }
 
   function renderHighPriorityWatchlist(highDocs) {
     const countEl = document.getElementById('high-priority-count');
     const listEl = document.getElementById('high-priority-list');
-
     countEl.textContent = `${highDocs.length} High`;
 
     if (!highDocs || highDocs.length === 0) {
@@ -300,14 +239,11 @@
 
   function renderCategoryBreakdown(breakdown) {
     const container = document.getElementById('category-breakdown-list');
-    const entries = Object.entries(breakdown || {});
-
-    container.innerHTML = entries
+    container.innerHTML = Object.entries(breakdown || {})
       .map(
         ([category, count]) => `
         <a href="gallery.html?category=${encodeURIComponent(category)}" class="category-pill">
-          <span>${UI.escapeHtml(category)}</span>
-          <strong>${count}</strong>
+          <span>${UI.escapeHtml(category)}</span><strong>${count}</strong>
         </a>
       `
       )
@@ -327,17 +263,17 @@
   function openRenewModal(docId) {
     const doc = state.allDocuments.find((d) => d.id === docId);
     if (!doc) return;
+    const today = UI.getTodayIso();
 
     document.getElementById('renew-doc-id').value = doc.id;
     document.getElementById('renew-modal-title').textContent = `Renew: ${doc.name}`;
     document.getElementById('renew-modal-subtitle').textContent =
       `${doc.documentType} • Previous expiry: ${doc.expiryDate || 'None'}`;
-    document.getElementById('renew-issue-date').value = getTodayIso();
+    document.getElementById('renew-issue-date').value = today;
     document.getElementById('renew-expiry-date').value = '';
-    document.getElementById('renew-expiry-date').min = getTodayIso();
+    document.getElementById('renew-expiry-date').min = today;
     document.getElementById('renew-file').value = '';
     document.getElementById('renew-note').value = doc.connectionNote || '';
-
     UI.openModal('renew-modal');
   }
 
@@ -348,8 +284,6 @@
         API.listDocuments(),
         API.getCurrentUser().catch(() => null),
       ]);
-
-      state.dashboard = dashboard;
       state.allDocuments = allDocuments || [];
 
       updateHeroGreeting(currentUser);
@@ -366,47 +300,30 @@
   function bindEvents() {
     UI.bindModalClose('renew-modal');
 
-    // Status tab clicks
     document.querySelectorAll('[data-status-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        setStatusTab(btn.getAttribute('data-status-tab'));
-      });
+      btn.addEventListener('click', () => setStatusTab(btn.getAttribute('data-status-tab')));
     });
 
-    // KPI card quick filters
     document.querySelectorAll('[data-kpi-filter]').forEach((card) => {
-      card.addEventListener('click', () => {
-        setStatusTab(card.getAttribute('data-kpi-filter'));
-      });
+      card.addEventListener('click', () => setStatusTab(card.getAttribute('data-kpi-filter')));
     });
 
-    // Topbar & mobile search inputs (kept in sync)
     const searchInput = document.getElementById('dashboard-search-input');
     const mobileSearchInput = document.getElementById('mobile-search-input');
-    const handleSearch = (val, sourceEl) => {
+    function handleSearch(val, sourceEl) {
       state.searchQuery = val.trim();
       if (searchInput && sourceEl !== searchInput) searchInput.value = val;
-      if (mobileSearchInput && sourceEl !== mobileSearchInput) {
-        mobileSearchInput.value = val;
-      }
+      if (mobileSearchInput && sourceEl !== mobileSearchInput) mobileSearchInput.value = val;
       renderDocumentsTable();
-    };
-    if (searchInput) {
-      searchInput.addEventListener('input', (e) => handleSearch(e.target.value, searchInput));
     }
-    if (mobileSearchInput) {
-      mobileSearchInput.addEventListener('input', (e) => handleSearch(e.target.value, mobileSearchInput));
-    }
+    if (searchInput) searchInput.addEventListener('input', (e) => handleSearch(e.target.value, searchInput));
+    if (mobileSearchInput) mobileSearchInput.addEventListener('input', (e) => handleSearch(e.target.value, mobileSearchInput));
 
-    // Delegated Renew button clicks (Expired banner + Expiry Radar table)
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-open-renew]');
-      if (btn) {
-        openRenewModal(btn.getAttribute('data-open-renew'));
-      }
+      if (btn) openRenewModal(btn.getAttribute('data-open-renew'));
     });
 
-    // Quick Renew submission
     const renewForm = document.getElementById('renew-doc-form');
     const renewSubmitBtn = document.getElementById('renew-submit-btn');
     if (renewForm) {
@@ -425,7 +342,6 @@
 
         renewSubmitBtn.disabled = true;
         renewSubmitBtn.textContent = 'Saving...';
-
         try {
           let payload;
           if (fileInput.files && fileInput.files[0]) {
@@ -435,11 +351,7 @@
             payload.append('connectionNote', note);
             payload.append('file', fileInput.files[0]);
           } else {
-            payload = {
-              expiryDate,
-              issueDate: issueDate || undefined,
-              connectionNote: note,
-            };
+            payload = { expiryDate, issueDate: issueDate || undefined, connectionNote: note };
           }
 
           await API.renewDocument(docId, payload);
@@ -455,36 +367,30 @@
       });
     }
 
-    // Manual Reminder Check CTAs (Topbar + Executive Hero)
     const checkBtns = [
       document.getElementById('run-check-btn'),
       document.getElementById('hero-run-check-btn'),
     ].filter(Boolean);
 
-    const runCheckHandler = async () => {
-      checkBtns.forEach((b) => {
-        b.disabled = true;
-      });
+    async function runCheckHandler() {
+      for (const b of checkBtns) b.disabled = true;
       try {
         const result = await API.runReminderCheck();
         await UI.refreshNotificationsBell();
         const triggered = result.alertsTriggered || 0;
-        UI.showToast(
+        const msg =
           triggered > 0
             ? `Reminder check complete: ${triggered} new alert${triggered === 1 ? '' : 's'} dispatched.`
-            : `Reminder check complete (${result.totalActiveReminders || 0} active). No new milestones due.`,
-          triggered > 0 ? 'success' : 'info'
-        );
+            : `Reminder check complete (${result.totalActiveReminders || 0} active). No new milestones due.`;
+        UI.showToast(msg, triggered > 0 ? 'success' : 'info');
       } catch (err) {
         UI.showToast(err.message || 'Reminder check failed.', 'error');
       } finally {
-        checkBtns.forEach((b) => {
-          b.disabled = false;
-        });
+        for (const b of checkBtns) b.disabled = false;
       }
-    };
+    }
 
-    checkBtns.forEach((btn) => btn.addEventListener('click', runCheckHandler));
+    for (const btn of checkBtns) btn.addEventListener('click', runCheckHandler);
   }
 
   document.addEventListener('DOMContentLoaded', () => {
