@@ -1,3 +1,8 @@
+/**
+ * Authentication Service
+ * Handles password hashing (scrypt), signed Bearer tokens (HMAC-SHA256),
+ * account creation/login, logout token revocation, and legacy user.json profile sync.
+ */
 'use strict';
 
 const crypto = require('crypto');
@@ -10,10 +15,7 @@ const SHORT_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_PATTERN = /^[+]?[0-9\s\-()]{7,20}$/;
 
-// Ephemeral fallback secret for local dev when ENCRYPTION_KEY is not yet set
 const FALLBACK_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
-
-// Revoked token IDs (jti) for explicit logout invalidation
 const revokedTokenIds = new Map();
 
 function getSessionSecret() {
@@ -27,28 +29,20 @@ function getSessionSecret() {
 function pruneRevokedTokens() {
   const now = Date.now();
   for (const [jti, exp] of revokedTokenIds.entries()) {
-    if (exp <= now) {
-      revokedTokenIds.delete(jti);
-    }
+    if (exp <= now) revokedTokenIds.delete(jti);
   }
 }
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto
-    .scryptSync(String(password), salt, SCRYPT_KEY_LENGTH)
-    .toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, SCRYPT_KEY_LENGTH).toString('hex');
   return { hash, salt };
 }
 
 function verifyPassword(password, storedHash, storedSalt) {
   if (!password || !storedHash || !storedSalt) return false;
   try {
-    const derived = crypto.scryptSync(
-      String(password),
-      String(storedSalt),
-      SCRYPT_KEY_LENGTH
-    );
+    const derived = crypto.scryptSync(String(password), String(storedSalt), SCRYPT_KEY_LENGTH);
     const expected = Buffer.from(String(storedHash), 'hex');
     if (derived.length !== expected.length) return false;
     return crypto.timingSafeEqual(derived, expected);
@@ -57,6 +51,7 @@ function verifyPassword(password, storedHash, storedSalt) {
   }
 }
 
+// Signs an HMAC token containing userId and expiration timestamp.
 function signAuthToken(user, rememberMe = true) {
   const now = Date.now();
   const ttl = rememberMe ? DEFAULT_TOKEN_TTL_MS : SHORT_TOKEN_TTL_MS;
@@ -80,6 +75,7 @@ function signAuthToken(user, rememberMe = true) {
   };
 }
 
+// Checks signature, expiry, and logout revocation list; returns decoded payload or null.
 function verifyAuthToken(token) {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
@@ -93,18 +89,12 @@ function verifyAuthToken(token) {
 
   const a = Buffer.from(providedSig, 'utf8');
   const b = Buffer.from(expectedSig, 'utf8');
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return null;
-  }
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
 
   try {
     const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
-    if (!payload || !payload.uid || !payload.exp || payload.exp <= Date.now()) {
-      return null;
-    }
-    if (payload.jti && revokedTokenIds.has(payload.jti)) {
-      return null;
-    }
+    if (!payload || !payload.uid || !payload.exp || payload.exp <= Date.now()) return null;
+    if (payload.jti && revokedTokenIds.has(payload.jti)) return null;
     return payload;
   } catch (_) {
     return null;
@@ -119,6 +109,7 @@ function revokeAuthToken(token) {
   }
 }
 
+// Strips passwordHash/salt and pinHash/salt before returning user data to the frontend.
 function toPublicAccount(user) {
   return {
     id: user.id,
@@ -139,10 +130,7 @@ function toPublicAccount(user) {
   };
 }
 
-/**
- * Keeps legacy user.json in sync with the active account so background
- * reminder checks always have current alert contact info.
- */
+// Keeps legacy user store synced so older single-user fallback checks always have active contact info.
 async function syncLegacyUserProfile(account) {
   await updateStore('user', (existing) => ({
     ...existing,
@@ -167,53 +155,27 @@ async function signupUser(input = {}) {
     input.confirmPassword !== undefined ? String(input.confirmPassword) : password;
 
   if (!name || name.length < 2) {
-    throw new AppError(
-      400,
-      'INVALID_NAME',
-      'Full name must be at least 2 characters.'
-    );
+    throw new AppError(400, 'INVALID_NAME', 'Full name must be at least 2 characters.');
   }
-
   if (!email || !EMAIL_PATTERN.test(email)) {
-    throw new AppError(
-      400,
-      'INVALID_EMAIL',
-      'Please enter a valid email address.'
-    );
+    throw new AppError(400, 'INVALID_EMAIL', 'Please enter a valid email address.');
   }
-
   if (mobile && !MOBILE_PATTERN.test(mobile)) {
-    throw new AppError(
-      400,
-      'INVALID_MOBILE',
-      'Please enter a valid mobile number (e.g., +88017XXXXXXXX).'
-    );
+    throw new AppError(400, 'INVALID_MOBILE', 'Please enter a valid mobile number (e.g., +88017XXXXXXXX).');
   }
-
   if (password.length < 8 || password.length > 128) {
-    throw new AppError(
-      400,
-      'WEAK_PASSWORD',
-      'Password must be between 8 and 128 characters.'
-    );
+    throw new AppError(400, 'WEAK_PASSWORD', 'Password must be between 8 and 128 characters.');
   }
-
   if (password !== confirmPassword) {
-    throw new AppError(
-      400,
-      'PASSWORD_MISMATCH',
-      'Passwords do not match.'
-    );
+    throw new AppError(400, 'PASSWORD_MISMATCH', 'Passwords do not match.');
   }
 
   const now = new Date().toISOString();
   const { hash, salt } = hashPassword(password);
-
   let createdAccount = null;
 
   await updateStore('users', (users) => {
-    const duplicate = users.find((u) => u.email === email);
-    if (duplicate) {
+    if (users.find((u) => u.email === email)) {
       throw new AppError(
         409,
         'EMAIL_ALREADY_EXISTS',
@@ -231,28 +193,17 @@ async function signupUser(input = {}) {
       vaultLockEnabled: false,
       vaultPinHash: null,
       vaultPinSalt: null,
-      notifications: {
-        inApp: true,
-        desktop: true,
-        email: true,
-        sms: true,
-      },
+      notifications: { inApp: true, desktop: true, email: true, sms: true },
       createdAt: now,
       updatedAt: now,
       lastLoginAt: now,
     };
-
     return [...users, createdAccount];
   });
 
   await syncLegacyUserProfile(createdAccount);
   const session = signAuthToken(createdAccount, true);
-
-  return {
-    user: toPublicAccount(createdAccount),
-    token: session.token,
-    expiresAt: session.expiresAt,
-  };
+  return { user: toPublicAccount(createdAccount), token: session.token, expiresAt: session.expiresAt };
 }
 
 async function loginUser(input = {}) {
@@ -261,27 +212,17 @@ async function loginUser(input = {}) {
   const rememberMe = input.rememberMe !== false;
 
   if (!email || !password) {
-    throw new AppError(
-      400,
-      'CREDENTIALS_REQUIRED',
-      'Please enter both email and password.'
-    );
+    throw new AppError(400, 'CREDENTIALS_REQUIRED', 'Please enter both email and password.');
   }
 
   const users = await readStore('users');
   const account = users.find((u) => u.email === email);
-
   if (!account || !verifyPassword(password, account.passwordHash, account.passwordSalt)) {
-    throw new AppError(
-      401,
-      'INVALID_CREDENTIALS',
-      'Invalid email or password. Please try again.'
-    );
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password. Please try again.');
   }
 
   const now = new Date().toISOString();
   let updatedAccount = account;
-
   await updateStore('users', (list) =>
     list.map((u) => {
       if (u.id === account.id) {
@@ -294,12 +235,7 @@ async function loginUser(input = {}) {
 
   await syncLegacyUserProfile(updatedAccount);
   const session = signAuthToken(updatedAccount, rememberMe);
-
-  return {
-    user: toPublicAccount(updatedAccount),
-    token: session.token,
-    expiresAt: session.expiresAt,
-  };
+  return { user: toPublicAccount(updatedAccount), token: session.token, expiresAt: session.expiresAt };
 }
 
 async function findAccountById(userId) {
@@ -310,10 +246,7 @@ async function findAccountById(userId) {
 
 async function getAuthStatus() {
   const users = await readStore('users');
-  return {
-    hasUsers: users.length > 0,
-    totalUsers: users.length,
-  };
+  return { hasUsers: users.length > 0, totalUsers: users.length };
 }
 
 module.exports = {

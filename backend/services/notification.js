@@ -1,3 +1,8 @@
+/**
+ * Notification Service
+ * Builds alert text, sends Email (Nodemailer), logs/sends High-Priority SMS,
+ * and saves In-App + Desktop alert history.
+ */
 'use strict';
 
 const crypto = require('crypto');
@@ -7,6 +12,7 @@ const { readStore, updateStore } = require('../utils/storage');
 const { AppError } = require('../middleware/errorHandler');
 
 const MAX_STORED_NOTIFICATIONS = 200;
+const NETWORK_TIMEOUT_MS = 8000;
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -17,9 +23,29 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Formats clear human-readable title, body, and SMS message for an expiry event.
- */
+// Guards async network calls so slow/blocked SMTP never hangs an HTTP request forever.
+function runWithTimeout(promise, ms, timeoutMessage) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, ms);
+
+    promise.then(
+      (result) => {
+        clearTimeout(timer);
+        resolve(result);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+// What: Builds plain-text title, email message, and short SMS text from an expiry event.
+// In: { documentName, documentType, category, priority, expiryDate, daysRemaining }
+// Out: { title, message, smsText }
 function buildAlertMessages({
   documentName,
   documentType,
@@ -28,41 +54,45 @@ function buildAlertMessages({
   expiryDate,
   daysRemaining,
 }) {
-  const isExpired = typeof daysRemaining === 'number' && daysRemaining < 0;
-  const isToday = daysRemaining === 0;
+  const tag = String(priority || 'Medium').toUpperCase();
 
-  let title;
-  let message;
-  let smsText;
-
-  if (isExpired) {
+  if (typeof daysRemaining === 'number' && daysRemaining < 0) {
     const overdue = Math.abs(daysRemaining);
-    title = `Expired: ${documentName}`;
-    message = `Your ${documentType} (${category}) expired on ${expiryDate} (${overdue} day${overdue === 1 ? '' : 's'} ago). Please renew and update your expiry date in DocuAlert.`;
-    smsText = `DocuAlert [${priority.toUpperCase()} - EXPIRED]: Your ${documentName} (${documentType}) expired on ${expiryDate}. Please renew immediately.`;
-  } else if (isToday) {
-    title = `Expires Today: ${documentName}`;
-    message = `Your ${documentType} (${category}) expires today (${expiryDate}). Take renewal action now.`;
-    smsText = `DocuAlert [${priority.toUpperCase()}]: Your ${documentName} (${documentType}) expires TODAY (${expiryDate}). Renew immediately.`;
-  } else {
-    title = `Expiring in ${daysRemaining} day${daysRemaining === 1 ? '' : 's'}: ${documentName}`;
-    message = `Your ${documentType} (${category}) will expire on ${expiryDate} (${daysRemaining} day${daysRemaining === 1 ? '' : 's'} remaining). Plan your renewal early.`;
-    smsText = `DocuAlert [${priority.toUpperCase()}]: Your ${documentName} (${documentType}) expires on ${expiryDate} (${daysRemaining} day${daysRemaining === 1 ? '' : 's'} left). Please renew soon.`;
+    const unit = overdue === 1 ? 'day' : 'days';
+    return {
+      title: `Expired: ${documentName}`,
+      message: `Your ${documentType} (${category}) expired on ${expiryDate} (${overdue} ${unit} ago). Please renew and update your expiry date in DocuAlert.`,
+      smsText: `DocuAlert [${tag} - EXPIRED]: Your ${documentName} (${documentType}) expired on ${expiryDate}. Please renew immediately.`,
+    };
   }
 
-  return { title, message, smsText };
+  if (daysRemaining === 0) {
+    return {
+      title: `Expires Today: ${documentName}`,
+      message: `Your ${documentType} (${category}) expires today (${expiryDate}). Take renewal action now.`,
+      smsText: `DocuAlert [${tag}]: Your ${documentName} (${documentType}) expires TODAY (${expiryDate}). Renew immediately.`,
+    };
+  }
+
+  const unit = daysRemaining === 1 ? 'day' : 'days';
+  return {
+    title: `Expiring in ${daysRemaining} ${unit}: ${documentName}`,
+    message: `Your ${documentType} (${category}) will expire on ${expiryDate} (${daysRemaining} ${unit} remaining). Plan your renewal early.`,
+    smsText: `DocuAlert [${tag}]: Your ${documentName} (${documentType}) expires on ${expiryDate} (${daysRemaining} ${unit} left). Please renew soon.`,
+  };
 }
 
-/**
- * Builds an Email transporter via Nodemailer (Gmail App Password or custom SMTP).
- * Returns null when email credentials are not configured.
- */
+// Creates a Nodemailer transport with explicit timeouts so blocked SMTP fails quickly instead of hanging.
 function createEmailTransporter() {
   const user = (process.env.EMAIL_USER || '').trim();
   const pass = (process.env.EMAIL_PASS || '').trim();
-  if (!user || !pass) {
-    return null;
-  }
+  if (!user || !pass) return null;
+
+  const timeoutOptions = {
+    connectionTimeout: 6000,
+    greetingTimeout: 6000,
+    socketTimeout: NETWORK_TIMEOUT_MS,
+  };
 
   if (process.env.SMTP_HOST) {
     return nodemailer.createTransport({
@@ -70,46 +100,24 @@ function createEmailTransporter() {
       port: Number(process.env.SMTP_PORT) || 587,
       secure: process.env.SMTP_SECURE === 'true',
       auth: { user, pass },
+      ...timeoutOptions,
     });
   }
 
   return nodemailer.createTransport({
     service: 'gmail',
     auth: { user, pass },
+    ...timeoutOptions,
   });
 }
 
-/**
- * Sends an expiry alert Email via Nodemailer (non-blocking: catches and returns status).
- */
-async function sendEmailAlert({ to, title, message, payload, transporter }) {
-  if (!to) {
-    return {
-      status: 'skipped',
-      to: '',
-      detail: 'No recipient email configured in Settings.',
-    };
-  }
+// Builds simple HTML email body for expiry alerts.
+function buildEmailHtml(title, message, payload) {
+  let statusColor = '#B45309';
+  if (payload.daysRemaining < 0) statusColor = '#B91C1C';
+  else if (payload.priority === 'High') statusColor = '#DC2626';
 
-  const mailer = transporter || createEmailTransporter();
-  if (!mailer) {
-    return {
-      status: 'skipped',
-      to,
-      detail:
-        'Email SMTP not configured (set EMAIL_USER and EMAIL_PASS in .env).',
-    };
-  }
-
-  const fromAddress = (process.env.EMAIL_USER || 'noreply@docualert.app').trim();
-  const statusColor =
-    payload.daysRemaining < 0
-      ? '#B91C1C'
-      : payload.priority === 'High'
-        ? '#DC2626'
-        : '#B45309';
-
-  const html = `
+  return `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #0F172A; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden;">
       <div style="background: #1E40AF; color: #FFFFFF; padding: 18px 24px;">
         <h2 style="margin: 0; font-size: 18px;">DocuAlert — Document Expiry Reminder</h2>
@@ -131,15 +139,39 @@ async function sendEmailAlert({ to, title, message, payload, transporter }) {
       </div>
     </div>
   `;
+}
+
+// What: Sends alert email via Nodemailer. Never throws so other alert channels still save.
+async function sendEmailAlert({ to, title, message, payload, transporter }) {
+  if (!to) {
+    return { status: 'skipped', to: '', detail: 'No recipient email configured in Settings.' };
+  }
+
+  const mailer = transporter || createEmailTransporter();
+  if (!mailer) {
+    return {
+      status: 'skipped',
+      to,
+      detail: 'Email SMTP not configured (set EMAIL_USER and EMAIL_PASS in .env).',
+    };
+  }
+
+  const fromAddress = (process.env.EMAIL_USER || 'noreply@docualert.app').trim();
 
   try {
-    const info = await mailer.sendMail({
+    const mailPromise = mailer.sendMail({
       from: `DocuAlert Reminders <${fromAddress}>`,
       to,
       subject: `[DocuAlert - ${payload.priority}] ${title}`,
       text: `${title}\n\n${message}\n\nExpiry Date: ${payload.expiryDate || 'N/A'}\nPriority: ${payload.priority}`,
-      html,
+      html: buildEmailHtml(title, message, payload),
     });
+
+    const info = await runWithTimeout(
+      mailPromise,
+      NETWORK_TIMEOUT_MS,
+      'Email SMTP connection timed out.'
+    );
 
     return {
       status: 'sent',
@@ -150,18 +182,11 @@ async function sendEmailAlert({ to, title, message, payload, transporter }) {
     };
   } catch (err) {
     console.warn('[DocuAlert Email Warning]:', err.message);
-    return {
-      status: 'failed',
-      to,
-      detail: `Email dispatch failed: ${err.message}`,
-    };
+    return { status: 'failed', to, detail: `Email dispatch failed: ${err.message}` };
   }
 }
 
-/**
- * Sends a High-Priority SMS alert to the user's mobile number (Supervisor-requested feature).
- * Supports Twilio REST API, custom webhook, or safe Demo Audit Log mode when API keys are unset.
- */
+// What: Sends High-Priority SMS via Twilio when configured, or logs honestly in Demo Audit Mode.
 async function sendHighPrioritySms({ to, smsText, smsSender }) {
   const provider = (process.env.SMS_PROVIDER || 'demo').trim().toLowerCase();
   const apiKey = (process.env.SMS_API_KEY || '').trim();
@@ -190,18 +215,11 @@ async function sendHighPrioritySms({ to, smsText, smsSender }) {
     }
   }
 
-  // Live Twilio delivery when configured
+  // Live Twilio delivery only runs when real Twilio credentials are set in .env
   if (provider === 'twilio' && accountSid && apiKey && fromNumber && to) {
     try {
       const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`;
-      const authHeader = Buffer.from(`${accountSid}:${apiKey}`).toString(
-        'base64'
-      );
-      const body = new URLSearchParams({
-        To: to,
-        From: fromNumber,
-        Body: smsText,
-      });
+      const authHeader = Buffer.from(`${accountSid}:${apiKey}`).toString('base64');
 
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -209,7 +227,8 @@ async function sendHighPrioritySms({ to, smsText, smsSender }) {
           Authorization: `Basic ${authHeader}`,
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body,
+        body: new URLSearchParams({ To: to, From: fromNumber, Body: smsText }),
+        signal: AbortSignal.timeout(7000),
       });
 
       if (!response.ok) {
@@ -229,17 +248,11 @@ async function sendHighPrioritySms({ to, smsText, smsSender }) {
       };
     } catch (err) {
       console.warn('[DocuAlert SMS Warning]:', err.message);
-      return {
-        status: 'failed',
-        provider: 'twilio',
-        to,
-        payload: smsText,
-        detail: `Twilio SMS failed: ${err.message}`,
-      };
+      return { status: 'failed', provider: 'twilio', to, payload: smsText, detail: `Twilio SMS failed: ${err.message}` };
     }
   }
 
-  // Safe Demo / Audit Log Mode (used when SMS_PROVIDER=demo or carrier API keys are absent)
+  // Honest simulated/audit mode when Twilio API credentials are absent
   return {
     status: 'demo_logged',
     provider: provider || 'demo',
@@ -252,10 +265,7 @@ async function sendHighPrioritySms({ to, smsText, smsSender }) {
   };
 }
 
-/**
- * Dispatches an expiry alert across all channels dictated by Priority & User preferences.
- * Never throws on Email/SMS failures so In-App & Desktop notifications always succeed.
- */
+// What: Runs all enabled channels (In-App, Desktop queue, Email, SMS) for an alert and saves it.
 async function dispatchExpiryNotification(payload, options = {}) {
   const user = options.user || (await readStore('user'));
   const priority = payload.priority || 'Medium';
@@ -274,36 +284,34 @@ async function dispatchExpiryNotification(payload, options = {}) {
 
   const shouldEmail = Boolean(rule.channels.email) && userPrefs.email !== false;
   const shouldSms = Boolean(rule.channels.sms) && userPrefs.sms !== false;
-  const shouldDesktop =
-    Boolean(rule.channels.desktop) && userPrefs.desktop !== false;
+  const shouldDesktop = Boolean(rule.channels.desktop) && userPrefs.desktop !== false;
 
-  const emailResult = shouldEmail
-    ? await sendEmailAlert({
+  const emailPromise = shouldEmail
+    ? sendEmailAlert({
         to: user.email || '',
         title,
         message,
         payload: { ...payload, priority },
         transporter: options.transporter,
       })
-    : {
+    : Promise.resolve({
         status: 'not_applicable',
         to: '',
         detail: `Email alerts are enabled for High & Medium priority (current: ${priority}).`,
-      };
+      });
 
-  const smsResult = shouldSms
-    ? await sendHighPrioritySms({
-        to: user.mobile || '',
-        smsText,
-        smsSender: options.smsSender,
-      })
-    : {
+  const smsPromise = shouldSms
+    ? sendHighPrioritySms({ to: user.mobile || '', smsText, smsSender: options.smsSender })
+    : Promise.resolve({
         status: 'not_applicable',
         provider: 'none',
         to: '',
         payload: '',
         detail: `SMS alerts are reserved for High-priority documents (current: ${priority}).`,
-      };
+      });
+
+  // Run Email and SMS in parallel so total wait time never doubles
+  const [emailResult, smsResult] = await Promise.all([emailPromise, smsPromise]);
 
   const record = {
     id: crypto.randomUUID(),
@@ -315,74 +323,57 @@ async function dispatchExpiryNotification(payload, options = {}) {
     category: payload.category || 'Other',
     priority,
     expiryDate: payload.expiryDate || null,
-    daysRemaining:
-      typeof payload.daysRemaining === 'number' ? payload.daysRemaining : null,
-    status:
-      payload.status ||
-      (payload.daysRemaining < 0 ? 'Expired' : 'Expiring Soon'),
+    daysRemaining: typeof payload.daysRemaining === 'number' ? payload.daysRemaining : null,
+    status: payload.status || (payload.daysRemaining < 0 ? 'Expired' : 'Expiring Soon'),
     milestone: payload.milestone !== undefined ? payload.milestone : null,
     title: payload.customTitle || title,
     message: payload.customMessage || message,
     read: false,
     desktopPending: shouldDesktop,
     channels: {
-      inApp: {
-        status: 'sent',
-        sentAt: now,
-      },
-      desktop: {
-        status: shouldDesktop ? 'queued' : 'disabled',
-      },
+      inApp: { status: 'sent', sentAt: now },
+      desktop: { status: shouldDesktop ? 'queued' : 'disabled' },
       email: emailResult,
       sms: smsResult,
     },
     createdAt: now,
   };
 
-  await updateStore('notifications', (list) => {
-    const updated = [record, ...list];
-    return updated.slice(0, MAX_STORED_NOTIFICATIONS);
-  });
-
+  await updateStore('notifications', (list) => [record, ...list].slice(0, MAX_STORED_NOTIFICATIONS));
   return record;
 }
 
-/**
- * Lists stored notifications with unread count and High-priority SMS audit count.
- */
+// What: Lists notifications filtered by user, unread flag, or priority + unread/SMS counts.
 async function listNotifications(filters = {}) {
   const rawAll = await readStore('notifications');
-  const all = filters.userId
-    ? rawAll.filter((n) => n.userId === filters.userId)
-    : rawAll;
-  const unreadCount = all.filter((n) => !n.read).length;
-  const smsAuditCount = all.filter(
-    (n) =>
-      n.channels &&
-      n.channels.sms &&
-      (n.channels.sms.status === 'sent' ||
-        n.channels.sms.status === 'demo_logged')
-  ).length;
+  const userList = [];
+  let unreadCount = 0;
+  let smsAuditCount = 0;
 
-  let items = all;
-  if (filters.unreadOnly === true || filters.unreadOnly === 'true') {
-    items = items.filter((n) => !n.read);
-  }
-  if (filters.priority && filters.priority !== 'All') {
-    const p = String(filters.priority).toLowerCase();
-    items = items.filter((n) => String(n.priority || '').toLowerCase() === p);
+  for (const item of rawAll) {
+    if (filters.userId && item.userId !== filters.userId) continue;
+    userList.push(item);
+    if (!item.read) unreadCount += 1;
+    if (item.channels && item.channels.sms && (item.channels.sms.status === 'sent' || item.channels.sms.status === 'demo_logged')) {
+      smsAuditCount += 1;
+    }
   }
 
-  return {
-    notifications: items,
-    unreadCount,
-    smsAuditCount,
-  };
+  const filtered = [];
+  for (const item of userList) {
+    if ((filters.unreadOnly === true || filters.unreadOnly === 'true') && item.read) continue;
+    if (filters.priority && filters.priority !== 'All') {
+      if (String(item.priority || '').toLowerCase() !== String(filters.priority).toLowerCase()) {
+        continue;
+      }
+    }
+    filtered.push(item);
+  }
+
+  return { notifications: filtered, unreadCount, smsAuditCount };
 }
 
-/**
- * Marks a single notification as read.
- */
+// What: Marks one notification as read for the signed-in user.
 async function markNotificationRead(id, userId) {
   let updatedItem = null;
 
@@ -399,72 +390,60 @@ async function markNotificationRead(id, userId) {
   if (!updatedItem) {
     throw new AppError(404, 'NOTIFICATION_NOT_FOUND', 'Notification not found.');
   }
-
   return updatedItem;
 }
 
-/**
- * Marks all notifications as read.
- */
+// What: Marks all unread notifications as read for the signed-in user.
 async function markAllNotificationsRead(userId) {
-  let updatedCount = 0;
+  let markedRead = 0;
 
   await updateStore('notifications', (list) =>
     list.map((item) => {
       if (!item.read && (!userId || item.userId === userId)) {
-        updatedCount += 1;
+        markedRead += 1;
         return { ...item, read: true };
       }
       return item;
     })
   );
 
-  return { markedRead: updatedCount };
+  return { markedRead };
 }
 
-/**
- * Atomically retrieves notifications waiting for native Electron OS display
- * and marks them as delivered so they do not repeat.
- */
+// What: Returns notifications queued for native Electron OS popups and marks them delivered.
 async function consumeDesktopPendingNotifications() {
   const pending = [];
   const now = new Date().toISOString();
 
   await updateStore('notifications', (list) =>
     list.map((item) => {
-      if (item.desktopPending) {
-        pending.push({
-          id: item.id,
-          documentId: item.documentId,
-          title: item.title,
-          message: item.message,
-          priority: item.priority,
-          expiryDate: item.expiryDate,
-          createdAt: item.createdAt,
-        });
-        return {
-          ...item,
-          desktopPending: false,
-          channels: {
-            ...item.channels,
-            desktop: {
-              status: 'delivered',
-              deliveredAt: now,
-            },
-          },
-        };
-      }
-      return item;
+      if (!item.desktopPending) return item;
+
+      pending.push({
+        id: item.id,
+        documentId: item.documentId,
+        title: item.title,
+        message: item.message,
+        priority: item.priority,
+        expiryDate: item.expiryDate,
+        createdAt: item.createdAt,
+      });
+
+      return {
+        ...item,
+        desktopPending: false,
+        channels: {
+          ...item.channels,
+          desktop: { status: 'delivered', deliveredAt: now },
+        },
+      };
     })
   );
 
   return pending;
 }
 
-/**
- * Dispatches a High-Priority test notification across In-App, Desktop, Email, and SMS
- * so the user can verify their contact & channel configuration.
- */
+// What: Sends a sample High-Priority notification so the owner can test Email, SMS, In-App, and Desktop alerts.
 async function sendTestNotification(options = {}) {
   const user = options.user || (await readStore('user'));
   const testDate = new Date();
@@ -487,11 +466,7 @@ async function sendTestNotification(options = {}) {
       customTitle: 'DocuAlert Test Notification',
       customMessage: `Notification test for ${user.name || 'Owner'}. In-App, Desktop, Email (${user.email || 'not set'}), and High-Priority SMS (${user.mobile || 'not set'}) channels checked.`,
     },
-    {
-      user,
-      transporter: options.transporter,
-      smsSender: options.smsSender,
-    }
+    { user, transporter: options.transporter, smsSender: options.smsSender }
   );
 }
 

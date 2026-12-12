@@ -1,39 +1,28 @@
+/**
+ * Error Handling Middleware
+ * Provides AppError for predictable HTTP error responses and a single Express error formatter.
+ */
 'use strict';
 
 const { UPLOAD_LIMITS } = require('../config/constants');
 
-/**
- * Structured operational error for predictable JSON API responses.
- */
 class AppError extends Error {
-  /**
-   * @param {number} statusCode HTTP status code
-   * @param {string} code Machine-readable error code (e.g. INVALID_INPUT)
-   * @param {string} message Safe user-facing error message
-   */
   constructor(statusCode, code, message) {
     super(message);
     this.name = 'AppError';
     this.statusCode = statusCode;
     this.code = code;
-    this.isOperational = true;
-    Error.captureStackTrace(this, this.constructor);
   }
 }
 
-/**
- * Wraps async Express route handlers and forwards rejections to errorHandler.
- * @param {Function} fn
- */
+// Wraps async route functions so rejected promises go straight to errorHandler.
 function asyncHandler(fn) {
   return function wrappedHandler(req, res, next) {
     Promise.resolve(fn(req, res, next)).catch(next);
   };
 }
 
-/**
- * Handles unmatched /api/* endpoints with a consistent 404 JSON payload.
- */
+// Returns 404 JSON when an unknown /api/* path is requested.
 function notFoundHandler(req, res, next) {
   next(
     new AppError(
@@ -44,10 +33,7 @@ function notFoundHandler(req, res, next) {
   );
 }
 
-/**
- * Centralized Express error middleware.
- * Never exposes stack traces or secret environment values in API responses.
- */
+// Formats all operational and unexpected errors into a consistent JSON response.
 function errorHandler(err, req, res, _next) {
   let statusCode = 500;
   let code = 'INTERNAL_SERVER_ERROR';
@@ -72,17 +58,13 @@ function errorHandler(err, req, res, _next) {
     message = 'Request body contains invalid JSON.';
   }
 
-  // Log full diagnostic error server-side without leaking secrets to client
   if (statusCode >= 500) {
     console.error(`[DocuAlert Error] ${req.method} ${req.originalUrl}:`, err);
   }
 
   return res.status(statusCode).json({
     success: false,
-    error: {
-      code,
-      message,
-    },
+    error: { code, message },
   });
 }
 

@@ -1,3 +1,7 @@
+/**
+ * Cloudflare R2 Helper
+ * Stores, downloads, and deletes AES-256 encrypted file bytes in a private S3-compatible R2 bucket.
+ */
 'use strict';
 
 const {
@@ -17,17 +21,14 @@ const PLACEHOLDER_VALUES = new Set([
 let cachedClient = null;
 let cachedSignature = '';
 
-/**
- * Reads and validates Cloudflare R2 credentials from environment variables.
- * @returns {{ accountId: string, accessKeyId: string, secretAccessKey: string, bucketName: string, endpoint: string }}
- */
+// Reads R2 credentials from .env and verifies none are missing or placeholder strings.
 function getR2Config() {
   const accountId = (process.env.R2_ACCOUNT_ID || '').trim();
   const accessKeyId = (process.env.R2_ACCESS_KEY_ID || '').trim();
   const secretAccessKey = (process.env.R2_SECRET_ACCESS_KEY || '').trim();
   const bucketName = (process.env.R2_BUCKET_NAME || '').trim();
 
-  const missingOrPlaceholder =
+  const invalid =
     !accountId ||
     !accessKeyId ||
     !secretAccessKey ||
@@ -36,7 +37,7 @@ function getR2Config() {
     PLACEHOLDER_VALUES.has(accessKeyId) ||
     PLACEHOLDER_VALUES.has(secretAccessKey);
 
-  if (missingOrPlaceholder) {
+  if (invalid) {
     throw new AppError(
       503,
       'STORAGE_NOT_CONFIGURED',
@@ -53,10 +54,7 @@ function getR2Config() {
   };
 }
 
-/**
- * Checks whether all required Cloudflare R2 environment variables are populated.
- * @returns {boolean}
- */
+// Returns true when all Cloudflare R2 environment variables are filled in.
 function isR2Configured() {
   try {
     getR2Config();
@@ -66,11 +64,7 @@ function isR2Configured() {
   }
 }
 
-/**
- * Creates or returns a cached S3-compatible client targeting Cloudflare R2.
- * @param {ReturnType<typeof getR2Config>} [explicitConfig]
- * @returns {S3Client}
- */
+// Builds (and caches) an S3 client pointed at Cloudflare R2.
 function createR2Client(explicitConfig) {
   const config = explicitConfig || getR2Config();
   const signature = `${config.endpoint}|${config.accessKeyId}|${config.bucketName}`;
@@ -92,55 +86,35 @@ function createR2Client(explicitConfig) {
     cachedClient = client;
     cachedSignature = signature;
   }
-
   return client;
 }
 
-/**
- * Generates a private, opaque R2 object key for an encrypted document blob.
- * Example: vault/550e8400-e29b-41d4-a716-446655440000/1764800000000.enc
- *
- * @param {string} documentId
- * @param {number} [timestamp]
- * @returns {string}
- */
+// Shared helper to get both the S3 client and bucket name in one place.
+function resolveR2Target(options = {}) {
+  const config = options.client ? null : getR2Config();
+  return {
+    client: options.client || createR2Client(config),
+    bucket: options.bucketName || config.bucketName,
+  };
+}
+
+// Creates a private R2 object key like: vault/<documentId>/<timestamp>.enc
 function buildVaultObjectKey(documentId, timestamp = Date.now()) {
-  const safeId = String(documentId || '')
-    .trim()
-    .replace(/[^a-zA-Z0-9_-]/g, '');
-
+  const safeId = String(documentId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
   if (!safeId) {
-    throw new AppError(
-      400,
-      'INVALID_DOCUMENT_ID',
-      'Cannot build R2 object key without a valid document ID.'
-    );
+    throw new AppError(400, 'INVALID_DOCUMENT_ID', 'Cannot build R2 object key without a valid document ID.');
   }
-
   return `vault/${safeId}/${timestamp}.enc`;
 }
 
-/**
- * Converts an S3 GetObject Body into a Node Buffer safely.
- * @param {*} body
- * @returns {Promise<Buffer>}
- */
+// Converts an S3 GetObject response stream into a Node Buffer.
 async function streamBodyToBuffer(body) {
   if (!body) {
-    throw new AppError(
-      502,
-      'STORAGE_EMPTY_BODY',
-      'Cloudflare R2 returned an empty object body.'
-    );
+    throw new AppError(502, 'STORAGE_EMPTY_BODY', 'Cloudflare R2 returned an empty object body.');
   }
-
-  if (Buffer.isBuffer(body)) {
-    return body;
-  }
-
+  if (Buffer.isBuffer(body)) return body;
   if (typeof body.transformToByteArray === 'function') {
-    const bytes = await body.transformToByteArray();
-    return Buffer.from(bytes);
+    return Buffer.from(await body.transformToByteArray());
   }
 
   const chunks = [];
@@ -150,29 +124,16 @@ async function streamBodyToBuffer(body) {
   return Buffer.concat(chunks);
 }
 
-/**
- * Uploads an AES-256 encrypted Buffer to the private Cloudflare R2 bucket.
- *
- * @param {string} key
- * @param {Buffer} encryptedBuffer
- * @param {{ client?: S3Client, bucketName?: string }} [options]
- * @returns {Promise<{ key: string, bucket: string, size: number }>}
- */
+// What: Uploads an encrypted Buffer to Cloudflare R2. In: key, encryptedBuffer. Out: { key, bucket, size }.
 async function uploadEncryptedFile(key, encryptedBuffer, options = {}) {
   if (!key || typeof key !== 'string') {
     throw new AppError(400, 'INVALID_STORAGE_KEY', 'R2 object key is required.');
   }
   if (!Buffer.isBuffer(encryptedBuffer) || encryptedBuffer.length === 0) {
-    throw new AppError(
-      400,
-      'INVALID_UPLOAD_BUFFER',
-      'Encrypted file buffer is required for R2 upload.'
-    );
+    throw new AppError(400, 'INVALID_UPLOAD_BUFFER', 'Encrypted file buffer is required for R2 upload.');
   }
 
-  const config = options.client ? null : getR2Config();
-  const client = options.client || createR2Client(config);
-  const bucket = options.bucketName || config.bucketName;
+  const { client, bucket } = resolveR2Target(options);
 
   try {
     await client.send(
@@ -181,106 +142,54 @@ async function uploadEncryptedFile(key, encryptedBuffer, options = {}) {
         Key: key,
         Body: encryptedBuffer,
         ContentType: 'application/octet-stream',
-        Metadata: {
-          encryption: 'aes-256-gcm',
-        },
+        Metadata: { encryption: 'aes-256-gcm' },
       })
     );
-
-    return {
-      key,
-      bucket,
-      size: encryptedBuffer.length,
-    };
+    return { key, bucket, size: encryptedBuffer.length };
   } catch (err) {
     if (err instanceof AppError) throw err;
     console.error('[DocuAlert R2 Upload Error]:', err.name || err.message);
-    throw new AppError(
-      502,
-      'STORAGE_UPLOAD_FAILED',
-      'Failed to store encrypted document in Cloudflare R2.'
-    );
+    throw new AppError(502, 'STORAGE_UPLOAD_FAILED', 'Failed to store encrypted document in Cloudflare R2.');
   }
 }
 
-/**
- * Downloads an AES-256 encrypted blob from the private Cloudflare R2 bucket.
- *
- * @param {string} key
- * @param {{ client?: S3Client, bucketName?: string }} [options]
- * @returns {Promise<Buffer>}
- */
+// What: Downloads an encrypted Buffer from Cloudflare R2 by key.
 async function downloadEncryptedFile(key, options = {}) {
   if (!key || typeof key !== 'string') {
     throw new AppError(400, 'INVALID_STORAGE_KEY', 'R2 object key is required.');
   }
 
-  const config = options.client ? null : getR2Config();
-  const client = options.client || createR2Client(config);
-  const bucket = options.bucketName || config.bucketName;
+  const { client, bucket } = resolveR2Target(options);
 
   try {
-    const response = await client.send(
-      new GetObjectCommand({
-        Bucket: bucket,
-        Key: key,
-      })
-    );
+    const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
     return await streamBodyToBuffer(response.Body);
   } catch (err) {
     if (err instanceof AppError) throw err;
-
     const status = err && err.$metadata ? err.$metadata.httpStatusCode : null;
     if (err && (err.name === 'NoSuchKey' || status === 404)) {
-      throw new AppError(
-        404,
-        'STORAGE_OBJECT_NOT_FOUND',
-        'Encrypted document file was not found in Cloudflare R2.'
-      );
+      throw new AppError(404, 'STORAGE_OBJECT_NOT_FOUND', 'Encrypted document file was not found in Cloudflare R2.');
     }
-
     console.error('[DocuAlert R2 Download Error]:', err.name || err.message);
-    throw new AppError(
-      502,
-      'STORAGE_DOWNLOAD_FAILED',
-      'Failed to retrieve encrypted document from Cloudflare R2.'
-    );
+    throw new AppError(502, 'STORAGE_DOWNLOAD_FAILED', 'Failed to retrieve encrypted document from Cloudflare R2.');
   }
 }
 
-/**
- * Permanently deletes an encrypted blob from the private Cloudflare R2 bucket.
- *
- * @param {string} key
- * @param {{ client?: S3Client, bucketName?: string }} [options]
- * @returns {Promise<{ deleted: true, key: string }>}
- */
+// What: Permanently deletes an encrypted blob from Cloudflare R2 by key.
 async function deleteEncryptedFile(key, options = {}) {
   if (!key || typeof key !== 'string') {
     throw new AppError(400, 'INVALID_STORAGE_KEY', 'R2 object key is required.');
   }
 
-  const config = options.client ? null : getR2Config();
-  const client = options.client || createR2Client(config);
-  const bucket = options.bucketName || config.bucketName;
+  const { client, bucket } = resolveR2Target(options);
 
   try {
-    await client.send(
-      new DeleteObjectCommand({
-        Bucket: bucket,
-        Key: key,
-      })
-    );
-
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
     return { deleted: true, key };
   } catch (err) {
     if (err instanceof AppError) throw err;
     console.error('[DocuAlert R2 Delete Error]:', err.name || err.message);
-    throw new AppError(
-      502,
-      'STORAGE_DELETE_FAILED',
-      'Failed to delete encrypted document from Cloudflare R2.'
-    );
+    throw new AppError(502, 'STORAGE_DELETE_FAILED', 'Failed to delete encrypted document from Cloudflare R2.');
   }
 }
 

@@ -1,3 +1,8 @@
+/**
+ * Storage Router (Cloudflare D1 SQLite OR Local JSON Files)
+ * All backend services read and update data through readStore() and updateStore()
+ * without worrying whether D1 or local JSON is active.
+ */
 'use strict';
 
 const fs = require('fs/promises');
@@ -19,23 +24,16 @@ const STORE_DEFAULTS = {
     vaultLockEnabled: false,
     vaultPinHash: null,
     vaultPinSalt: null,
-    notifications: {
-      inApp: true,
-      desktop: true,
-      email: true,
-      sms: true,
-    },
+    notifications: { inApp: true, desktop: true, email: true, sms: true },
     updatedAt: null,
   }),
 };
 
-// Per-store promise chain to serialize concurrent writes safely within the Node process.
+// One promise queue per store so simultaneous requests never overwrite each other.
 const writeQueues = new Map();
 
 function getDataDir() {
-  return process.env.DOCUALERT_DATA_DIR
-    ? path.resolve(process.env.DOCUALERT_DATA_DIR)
-    : DEFAULT_DATA_DIR;
+  return process.env.DOCUALERT_DATA_DIR ? path.resolve(process.env.DOCUALERT_DATA_DIR) : DEFAULT_DATA_DIR;
 }
 
 function resolveStorePath(storeName) {
@@ -48,17 +46,13 @@ function resolveStorePath(storeName) {
 function enqueue(storeName, task) {
   const previous = writeQueues.get(storeName) || Promise.resolve();
   const next = previous.then(task, task);
-  writeQueues.set(
-    storeName,
-    next.catch(() => {})
-  );
+  writeQueues.set(storeName, next.catch(() => {}));
   return next;
 }
 
+// Writes JSON cleanly to a temporary file first and swaps it in so partial crashes cannot corrupt JSON.
 async function atomicWriteJson(filePath, data) {
-  const dir = path.dirname(filePath);
-  await fs.mkdir(dir, { recursive: true });
-
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
   const serialized = `${JSON.stringify(data, null, 2)}\n`;
   const tempPath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
 
@@ -66,11 +60,10 @@ async function atomicWriteJson(filePath, data) {
     await fs.writeFile(tempPath, serialized, 'utf8');
     await fs.rename(tempPath, filePath);
   } catch (err) {
-    // Clean up orphaned temp file if write or rename fails
     try {
       await fs.unlink(tempPath);
     } catch (_) {
-      // Ignore cleanup errors
+      // Ignore cleanup error
     }
     throw err;
   }
@@ -90,31 +83,23 @@ async function ensureStoreFile(storeName) {
   return filePath;
 }
 
-/**
- * Ensures Cloudflare D1 SQLite tables (when configured) or local backend/data/ JSON files exist.
- */
+// Initializes D1 tables or local JSON files on startup.
 async function ensureDataStore() {
   if (d1.isD1Configured()) {
     await d1.ensureD1Schema();
     return;
   }
-
   await fs.mkdir(getDataDir(), { recursive: true });
-  const storeNames = Object.keys(STORE_DEFAULTS);
-  for (const name of storeNames) {
+  for (const name of Object.keys(STORE_DEFAULTS)) {
     await enqueue(name, () => ensureStoreFile(name));
   }
 }
 
-/**
- * Reads and parses a named store from Cloudflare D1 SQLite (if configured) or local JSON.
- * @param {'users'|'documents'|'reminders'|'notifications'|'user'} storeName
- */
+// What: Reads an entire collection from Cloudflare D1 or local JSON.
 async function readStore(storeName) {
   if (!Object.prototype.hasOwnProperty.call(STORE_DEFAULTS, storeName)) {
     throw new Error(`Unknown metadata store: "${storeName}"`);
   }
-
   if (d1.isD1Configured()) {
     return d1.readD1Store(storeName, STORE_DEFAULTS[storeName]);
   }
@@ -129,11 +114,7 @@ async function readStore(storeName) {
   return JSON.parse(raw);
 }
 
-/**
- * Serialized atomic read-modify-write helper across Cloudflare D1 SQLite or local JSON.
- * @param {'users'|'documents'|'reminders'|'notifications'|'user'} storeName
- * @param {(current: any) => any | Promise<any>} updaterFn
- */
+// What: Safely runs updaterFn(currentData) and saves the updated collection atomically.
 async function updateStore(storeName, updaterFn) {
   if (!Object.prototype.hasOwnProperty.call(STORE_DEFAULTS, storeName)) {
     throw new Error(`Unknown metadata store: "${storeName}"`);

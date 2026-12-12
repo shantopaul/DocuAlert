@@ -1,12 +1,12 @@
+/**
+ * Auth & Vault PIN Middleware
+ * Checks signed login Bearer tokens (requireAuth) and optional Owner Vault PIN unlock sessions (requireVaultAccess).
+ */
 'use strict';
 
 const crypto = require('crypto');
 const { readStore } = require('../utils/storage');
-const {
-  verifyAuthToken,
-  findAccountById,
-  toPublicAccount,
-} = require('../services/authService');
+const { verifyAuthToken, findAccountById, toPublicAccount } = require('../services/authService');
 const { AppError } = require('./errorHandler');
 
 const SCRYPT_KEY_LENGTH = 64;
@@ -14,27 +14,20 @@ const DEFAULT_SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const MIN_PIN_LENGTH = 4;
 const MAX_PIN_LENGTH = 32;
 
-// In-memory unlocked Vault PIN sessions: Map<token, expiresAtMs>
+// Unlocked PIN tokens stored in memory: token -> expiresAt timestamp (ms)
 const activeVaultSessions = new Map();
 
 function pruneExpiredSessions() {
   const now = Date.now();
   for (const [token, expiresAt] of activeVaultSessions.entries()) {
-    if (expiresAt <= now) {
-      activeVaultSessions.delete(token);
-    }
+    if (expiresAt <= now) activeVaultSessions.delete(token);
   }
 }
 
-/**
- * Hashes an owner Vault PIN/passcode using Node built-in scrypt with a unique random salt.
- */
+// Hashes a 4-32 character Vault PIN using Node's scrypt + random 16-byte salt.
 function hashPin(pin) {
   const normalized = String(pin || '').trim();
-  if (
-    normalized.length < MIN_PIN_LENGTH ||
-    normalized.length > MAX_PIN_LENGTH
-  ) {
+  if (normalized.length < MIN_PIN_LENGTH || normalized.length > MAX_PIN_LENGTH) {
     throw new AppError(
       400,
       'INVALID_PIN',
@@ -43,31 +36,16 @@ function hashPin(pin) {
   }
 
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto
-    .scryptSync(normalized, salt, SCRYPT_KEY_LENGTH)
-    .toString('hex');
-
+  const hash = crypto.scryptSync(normalized, salt, SCRYPT_KEY_LENGTH).toString('hex');
   return { hash, salt };
 }
 
-/**
- * Verifies a candidate Vault PIN against stored scrypt hash & salt using timingSafeEqual.
- */
 function verifyPin(pin, storedHash, storedSalt) {
-  if (!pin || !storedHash || !storedSalt) {
-    return false;
-  }
-
+  if (!pin || !storedHash || !storedSalt) return false;
   try {
-    const derived = crypto.scryptSync(
-      String(pin).trim(),
-      String(storedSalt),
-      SCRYPT_KEY_LENGTH
-    );
+    const derived = crypto.scryptSync(String(pin).trim(), String(storedSalt), SCRYPT_KEY_LENGTH);
     const expected = Buffer.from(String(storedHash), 'hex');
-    if (derived.length !== expected.length) {
-      return false;
-    }
+    if (derived.length !== expected.length) return false;
     return crypto.timingSafeEqual(derived, expected);
   } catch (_) {
     return false;
@@ -79,20 +57,13 @@ function createVaultSession(ttlMs = DEFAULT_SESSION_TTL_MS) {
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAtMs = Date.now() + ttlMs;
   activeVaultSessions.set(token, expiresAtMs);
-  return {
-    token,
-    expiresAt: new Date(expiresAtMs).toISOString(),
-  };
+  return { token, expiresAt: new Date(expiresAtMs).toISOString() };
 }
 
 function isValidVaultSession(token) {
-  if (!token || typeof token !== 'string') {
-    return false;
-  }
+  if (!token || typeof token !== 'string') return false;
   const expiresAt = activeVaultSessions.get(token);
-  if (!expiresAt) {
-    return false;
-  }
+  if (!expiresAt) return false;
   if (expiresAt <= Date.now()) {
     activeVaultSessions.delete(token);
     return false;
@@ -101,9 +72,7 @@ function isValidVaultSession(token) {
 }
 
 function revokeVaultSession(token) {
-  if (token) {
-    activeVaultSessions.delete(token);
-  }
+  if (token) activeVaultSessions.delete(token);
 }
 
 function clearVaultSessions() {
@@ -117,34 +86,18 @@ function extractBearerToken(req) {
   return match ? match[1].trim() : '';
 }
 
-/**
- * Express middleware requiring a valid signed user login session token.
- * Attaches req.user (sanitized public account) and req.authAccount (full account record).
- */
+// Middleware: requires a valid Bearer login token and sets req.user + req.authAccount.
 async function requireAuth(req, _res, next) {
   try {
     const token = extractBearerToken(req);
     const payload = verifyAuthToken(token);
-
     if (!payload) {
-      return next(
-        new AppError(
-          401,
-          'AUTH_REQUIRED',
-          'Please sign in to access your DocuAlert vault.'
-        )
-      );
+      return next(new AppError(401, 'AUTH_REQUIRED', 'Please sign in to access your DocuAlert vault.'));
     }
 
     const account = await findAccountById(payload.uid);
     if (!account) {
-      return next(
-        new AppError(
-          401,
-          'AUTH_REQUIRED',
-          'Your session is no longer valid. Please sign in again.'
-        )
-      );
+      return next(new AppError(401, 'AUTH_REQUIRED', 'Your session is no longer valid. Please sign in again.'));
     }
 
     req.authToken = token;
@@ -156,17 +109,10 @@ async function requireAuth(req, _res, next) {
   }
 }
 
-/**
- * Express middleware protecting document decryption/view endpoints when Owner Vault Lock is enabled.
- * Accepts:
- *  - X-Vault-Token: <vaultSessionToken>
- *  - Authorization: Bearer <vaultSessionToken> (legacy compatibility)
- *  - X-Vault-Pin: <ownerPin>
- */
+// Middleware: blocks /file decryption unless Vault Lock is off OR X-Vault-Token / X-Vault-Pin is valid.
 async function requireVaultAccess(req, _res, next) {
   try {
     const user = req.authAccount || (await readStore('user'));
-
     if (!user.vaultLockEnabled || !user.vaultPinHash || !user.vaultPinSalt) {
       return next();
     }
@@ -182,19 +128,12 @@ async function requireVaultAccess(req, _res, next) {
     }
 
     const pinHeader = req.headers && req.headers['x-vault-pin'];
-    if (
-      typeof pinHeader === 'string' &&
-      verifyPin(pinHeader, user.vaultPinHash, user.vaultPinSalt)
-    ) {
+    if (typeof pinHeader === 'string' && verifyPin(pinHeader, user.vaultPinHash, user.vaultPinSalt)) {
       return next();
     }
 
     return next(
-      new AppError(
-        401,
-        'VAULT_LOCKED',
-        'Owner PIN verification is required to view or decrypt protected documents.'
-      )
+      new AppError(401, 'VAULT_LOCKED', 'Owner PIN verification is required to view or decrypt protected documents.')
     );
   } catch (err) {
     return next(err);
