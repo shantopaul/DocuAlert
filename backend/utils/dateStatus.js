@@ -71,18 +71,6 @@ function getReferenceUtcMidnightMs(referenceDate) {
 }
 
 /**
- * Formats a Date as YYYY-MM-DD using its local calendar fields.
- * @param {Date} [date]
- * @returns {string}
- */
-function formatLocalIsoDate(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-/**
  * Calculates integer days from referenceDate until expiryDate.
  * Positive => days left; 0 => expires today; Negative => days overdue.
  *
@@ -217,7 +205,6 @@ function sortSoonestExpiringFirst(docs) {
 module.exports = {
   parseIsoDateToUtcMs,
   isValidIsoDate,
-  formatLocalIsoDate,
   getDaysRemaining,
   computeDocumentStatus,
   toPublicDocument,

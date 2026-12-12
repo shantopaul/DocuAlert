@@ -130,27 +130,6 @@ async function readStore(storeName) {
 }
 
 /**
- * Atomically overwrites a named store in Cloudflare D1 SQLite (if configured) or local JSON.
- * @param {'users'|'documents'|'reminders'|'notifications'|'user'} storeName
- * @param {*} data
- */
-async function writeStore(storeName, data) {
-  if (!Object.prototype.hasOwnProperty.call(STORE_DEFAULTS, storeName)) {
-    throw new Error(`Unknown metadata store: "${storeName}"`);
-  }
-
-  return enqueue(storeName, async () => {
-    if (d1.isD1Configured()) {
-      return d1.writeD1Store(storeName, data);
-    }
-
-    const filePath = resolveStorePath(storeName);
-    await atomicWriteJson(filePath, data);
-    return data;
-  });
-}
-
-/**
  * Serialized atomic read-modify-write helper across Cloudflare D1 SQLite or local JSON.
  * @param {'users'|'documents'|'reminders'|'notifications'|'user'} storeName
  * @param {(current: any) => any | Promise<any>} updaterFn
@@ -181,6 +160,5 @@ module.exports = {
   getDataDir,
   ensureDataStore,
   readStore,
-  writeStore,
   updateStore,
 };

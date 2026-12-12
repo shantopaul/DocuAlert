@@ -5,7 +5,6 @@ const {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
-  HeadBucketCommand,
 } = require('@aws-sdk/client-s3');
 const { AppError } = require('../middleware/errorHandler');
 
@@ -285,27 +284,6 @@ async function deleteEncryptedFile(key, options = {}) {
   }
 }
 
-/**
- * Lightweight bucket connectivity check (used for diagnostics/health tests).
- * @param {{ client?: S3Client, bucketName?: string }} [options]
- * @returns {Promise<{ connected: boolean, reason?: string }>}
- */
-async function checkR2Connection(options = {}) {
-  try {
-    const config = options.client ? null : getR2Config();
-    const client = options.client || createR2Client(config);
-    const bucket = options.bucketName || config.bucketName;
-
-    await client.send(new HeadBucketCommand({ Bucket: bucket }));
-    return { connected: true };
-  } catch (err) {
-    return {
-      connected: false,
-      reason: err && err.code ? err.code : err.name || 'R2_UNREACHABLE',
-    };
-  }
-}
-
 module.exports = {
   getR2Config,
   isR2Configured,
@@ -314,5 +292,4 @@ module.exports = {
   uploadEncryptedFile,
   downloadEncryptedFile,
   deleteEncryptedFile,
-  checkR2Connection,
 };
