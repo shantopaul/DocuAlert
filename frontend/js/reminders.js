@@ -1,14 +1,14 @@
 /**
  * Smart Reminders & Audit Log Page Script
  * Displays scheduled alerts with Pause/Resume/Remove, Smart Add Reminder suggestions,
- * High-Priority SMS Delivery Log, and pagination.
+ * and the High-Priority SMS Delivery Log.
  */
 (function initRemindersPage(global) {
   'use strict';
 
   const API = global.DocuAlertAPI;
   const UI = global.DocuAlertUI;
-  const state = { documents: [], reminders: [], notifications: [], auditFilter: 'All', remindersPage: 1, remindersPageSize: 6, auditPage: 1, auditPageSize: 5 };
+  const state = { documents: [], reminders: [], notifications: [], auditFilter: 'All' };
 
   function buildChannelChips(priority) {
     const chips = ['<span class="channel-chip">In-App</span>', '<span class="channel-chip">Desktop</span>'];
@@ -17,7 +17,7 @@
     return chips.join('');
   }
 
-  function renderHeroAndSelect() {
+  function renderRemindersAndSelect() {
     const active = state.reminders.filter((r) => r.enabled !== false);
     const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
     set('rem-stat-active', active.length);
@@ -29,30 +29,19 @@
     const sel = document.getElementById('rem-doc-select');
     const prev = sel.value;
     const eligible = state.documents.filter((d) => Boolean(d.expiryDate));
-    sel.innerHTML = ['<option value="">Choose a document with an expiry date...</option>',
-      ...eligible.map((d) => `<option value="${UI.escapeHtml(d.id)}">${UI.escapeHtml(d.name)} (${UI.escapeHtml(d.documentType)} • Exp: ${UI.escapeHtml(d.expiryDate)})</option>`),
-    ].join('');
+    sel.innerHTML = ['<option value="">Choose a document with an expiry date...</option>', ...eligible.map((d) => `<option value="${UI.escapeHtml(d.id)}">${UI.escapeHtml(d.name)} (${UI.escapeHtml(d.documentType)} • Exp: ${UI.escapeHtml(d.expiryDate)})</option>`)].join('');
     if (prev && eligible.some((d) => d.id === prev)) sel.value = prev;
-  }
 
-  function renderRemindersTable() {
     const tbody = document.getElementById('reminders-tbody');
     const mobileList = document.getElementById('reminders-mobile-list');
-    const paginationEl = document.getElementById('reminders-pagination-bar');
-
     if (state.reminders.length === 0) {
-      if (paginationEl) { paginationEl.hidden = true; paginationEl.innerHTML = ''; }
       tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><h3>No active reminders yet</h3><p>Select a document on the right or upload a document with Reminder Needed = Yes.</p></div></td></tr>';
       if (mobileList) mobileList.innerHTML = '<div class="empty-state"><h3>No active reminders yet</h3><p>Select a document below or upload a document with alerts enabled.</p></div>';
       return;
     }
 
-    const meta = UI.paginate(state.reminders, state.remindersPage, state.remindersPageSize);
-    state.remindersPage = meta.page;
-
-    const rows = [];
-    const cards = [];
-    for (const rem of meta.slice) {
+    const rows = [], cards = [];
+    for (const rem of state.reminders) {
       const paused = rem.enabled === false;
       const pausedBadge = paused ? '<span class="badge badge-neutral">Paused</span>' : '';
       const countdown = UI.formatCountdown(rem.daysRemaining, rem.status);
@@ -75,43 +64,24 @@
     }
     tbody.innerHTML = rows.join('');
     if (mobileList) mobileList.innerHTML = cards.join('');
-
-    UI.renderPagination(paginationEl, meta, {
-      alwaysShow: true, itemLabel: 'reminders', pageSizeOptions: [6, 12, 24],
-      onPageChange: (p) => { state.remindersPage = p; renderRemindersTable(); },
-      onPageSizeChange: (sz) => { state.remindersPageSize = sz; state.remindersPage = 1; renderRemindersTable(); },
-    });
   }
 
   function renderAuditLog() {
     const listEl = document.getElementById('audit-log-list');
-    const paginationEl = document.getElementById('audit-pagination-bar');
     const items = state.auditFilter === 'High' ? state.notifications.filter((n) => n.priority === 'High') : state.notifications;
-
     if (items.length === 0) {
-      if (paginationEl) { paginationEl.hidden = true; paginationEl.innerHTML = ''; }
       listEl.innerHTML = '<div class="empty-state" style="padding:24px"><p>No notifications recorded yet. Click "Run Reminder Check Now" or send a Test Alert from Settings.</p></div>';
       return;
     }
-
-    const meta = UI.paginate(items, state.auditPage, state.auditPageSize);
-    state.auditPage = meta.page;
-    listEl.innerHTML = meta.slice.map((n) => {
+    listEl.innerHTML = items.map((n) => {
       const sms = n.channels?.sms;
       const smsHtml = sms && ['sent', 'demo_logged'].includes(sms.status) && sms.payload
-        ? `<div class="sms-payload-bubble"><strong>SMS → ${UI.escapeHtml(sms.to || '(mobile not set)')}</strong><br/>${UI.escapeHtml(sms.payload)}</div>`
-        : '';
+        ? `<div class="sms-payload-bubble"><strong>SMS → ${UI.escapeHtml(sms.to || '(mobile not set)')}</strong><br/>${UI.escapeHtml(sms.payload)}</div>` : '';
       return `<div class="watchlist-item ${n.priority === 'High' ? 'watchlist-item--high' : ''}">
         <div class="watchlist-top"><div><div class="watchlist-name">${UI.escapeHtml(n.title)}</div><div class="doc-cell-sub">${UI.escapeHtml(n.message)}</div></div>
         <div class="badge-row">${UI.renderPriorityBadge(n.priority)}<span class="form-hint">${UI.escapeHtml(UI.formatRelativeTime(n.createdAt))}</span></div></div>
         <div class="badge-row">${UI.renderChannelChips(n.channels)}</div>${smsHtml}</div>`;
     }).join('');
-
-    UI.renderPagination(paginationEl, meta, {
-      alwaysShow: true, itemLabel: 'alerts', pageSizeOptions: [5, 10, 20],
-      onPageChange: (p) => { state.auditPage = p; renderAuditLog(); },
-      onPageSizeChange: (sz) => { state.auditPageSize = sz; state.auditPage = 1; renderAuditLog(); },
-    });
   }
 
   async function loadAll() {
@@ -120,8 +90,7 @@
       state.documents = docs || [];
       state.reminders = reminders || [];
       state.notifications = notifData?.notifications || [];
-      renderHeroAndSelect();
-      renderRemindersTable();
+      renderRemindersAndSelect();
       renderAuditLog();
     } catch (err) {
       UI.showToast(err.message || 'Failed to load reminders.', 'error');
@@ -152,30 +121,27 @@
       if (!documentId) return UI.showToast('Please select a document first.', 'warning');
       const btn = document.getElementById('rem-submit-btn');
       btn.disabled = true;
-      try {
-        await API.createReminder({ documentId, priority: document.getElementById('rem-priority-select').value, enabled: true });
-        UI.showToast('Smart reminder saved!', 'success');
-        await loadAll();
-      } catch (err) { UI.showToast(err.message || 'Failed to save reminder.', 'error'); }
+      try { await API.createReminder({ documentId, priority: document.getElementById('rem-priority-select').value, enabled: true }); UI.showToast('Smart reminder saved!', 'success'); await loadAll(); }
+      catch (err) { UI.showToast(err.message || 'Failed to save reminder.', 'error'); }
       finally { btn.disabled = false; }
     });
 
-    const onActionClick = async (e) => {
-      const toggleBtn = e.target.closest('[data-toggle-rem]');
-      if (toggleBtn) {
-        const enabled = toggleBtn.getAttribute('data-enabled') === 'true';
-        try { await API.updateReminder(toggleBtn.getAttribute('data-toggle-rem'), { enabled }); UI.showToast(enabled ? 'Reminder resumed.' : 'Reminder paused.', 'info'); await loadAll(); }
+    const onAction = async (e) => {
+      const t = e.target.closest('[data-toggle-rem]');
+      if (t) {
+        const enabled = t.getAttribute('data-enabled') === 'true';
+        try { await API.updateReminder(t.getAttribute('data-toggle-rem'), { enabled }); UI.showToast(enabled ? 'Reminder resumed.' : 'Reminder paused.', 'info'); await loadAll(); }
         catch (err) { UI.showToast(err.message, 'error'); }
         return;
       }
-      const delBtn = e.target.closest('[data-delete-rem]');
-      if (delBtn) {
-        try { await API.deleteReminder(delBtn.getAttribute('data-delete-rem')); UI.showToast('Reminder removed.', 'success'); await loadAll(); }
+      const d = e.target.closest('[data-delete-rem]');
+      if (d) {
+        try { await API.deleteReminder(d.getAttribute('data-delete-rem')); UI.showToast('Reminder removed.', 'success'); await loadAll(); }
         catch (err) { UI.showToast(err.message, 'error'); }
       }
     };
-    document.getElementById('reminders-tbody').addEventListener('click', onActionClick);
-    document.getElementById('reminders-mobile-list')?.addEventListener('click', onActionClick);
+    document.getElementById('reminders-tbody').addEventListener('click', onAction);
+    document.getElementById('reminders-mobile-list')?.addEventListener('click', onAction);
 
     document.getElementById('reminders-run-check-btn').addEventListener('click', async () => {
       const btn = document.getElementById('reminders-run-check-btn');
@@ -190,7 +156,6 @@
 
     document.querySelectorAll('[data-audit-filter]').forEach((btn) => btn.addEventListener('click', () => {
       state.auditFilter = btn.getAttribute('data-audit-filter');
-      state.auditPage = 1;
       document.querySelectorAll('[data-audit-filter]').forEach((b) => {
         const active = b.getAttribute('data-audit-filter') === state.auditFilter;
         b.classList.toggle('btn-primary', active);

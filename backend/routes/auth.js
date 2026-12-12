@@ -1,6 +1,6 @@
 /**
- * Auth Routes & JWT Session Middleware (/api/auth)
- * Handles signup, login, logout, token verification (requireAuth), and profile formatting.
+ * Auth & User Profile Routes (/api/auth & /api/user)
+ * Handles signup, login, logout, JWT middleware (requireAuth), and owner profile/notification settings.
  */
 'use strict';
 
@@ -17,16 +17,14 @@ const revokedTokens = new Map();
 
 function getSessionSecret() {
   const envKey = (process.env.SESSION_SECRET || process.env.ENCRYPTION_KEY || '').trim();
-  if (envKey && envKey !== 'replace_with_64_char_hex_secret_key') {
-    return crypto.createHash('sha256').update(`docualert-auth:${envKey}`).digest();
-  }
-  return Buffer.from(FALLBACK_SECRET, 'hex');
+  return envKey && envKey !== 'replace_with_64_char_hex_secret_key'
+    ? crypto.createHash('sha256').update(`docualert-auth:${envKey}`).digest()
+    : Buffer.from(FALLBACK_SECRET, 'hex');
 }
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(String(password), salt, SCRYPT_LEN).toString('hex');
-  return { hash, salt };
+  return { hash: crypto.scryptSync(String(password), salt, SCRYPT_LEN).toString('hex'), salt };
 }
 
 function verifyPassword(password, storedHash, storedSalt) {
@@ -42,8 +40,7 @@ function verifyPassword(password, storedHash, storedSalt) {
 
 function signAuthToken(user, rememberMe = true) {
   const now = Date.now();
-  const ttl = rememberMe ? 7 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
-  const payload = { jti: crypto.randomUUID(), uid: user.id, email: user.email, iat: now, exp: now + ttl };
+  const payload = { jti: crypto.randomUUID(), uid: user.id, email: user.email, iat: now, exp: now + (rememberMe ? 7 : 1) * 86400000 };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto.createHmac('sha256', getSessionSecret()).update(encoded).digest('base64url');
   return { token: `${encoded}.${sig}`, expiresAt: new Date(payload.exp).toISOString() };
@@ -51,10 +48,9 @@ function signAuthToken(user, rememberMe = true) {
 
 function verifyAuthToken(token) {
   if (!token || typeof token !== 'string') return null;
-  const parts = token.split('.');
-  if (parts.length !== 2) return null;
+  const [encoded, providedSig] = token.split('.');
+  if (!encoded || !providedSig) return null;
 
-  const [encoded, providedSig] = parts;
   const expectedSig = crypto.createHmac('sha256', getSessionSecret()).update(encoded).digest('base64url');
   const a = Buffer.from(providedSig, 'utf8');
   const b = Buffer.from(expectedSig, 'utf8');
@@ -62,21 +58,12 @@ function verifyAuthToken(token) {
 
   try {
     const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
-    if (!payload || !payload.uid || !payload.exp || payload.exp <= Date.now()) return null;
+    if (!payload?.uid || !payload.exp || payload.exp <= Date.now()) return null;
     if (payload.jti && revokedTokens.has(payload.jti)) return null;
     return payload;
   } catch (_) {
     return null;
   }
-}
-
-function revokeAuthToken(token) {
-  const now = Date.now();
-  for (const [jti, exp] of revokedTokens.entries()) {
-    if (exp <= now) revokedTokens.delete(jti);
-  }
-  const payload = verifyAuthToken(token);
-  if (payload && payload.jti) revokedTokens.set(payload.jti, payload.exp);
 }
 
 function toPublicAccount(user) {
@@ -99,19 +86,15 @@ function toPublicAccount(user) {
 
 async function syncLegacyUserProfile(account) {
   await updateStore('user', (existing) => ({
-    ...existing,
-    userId: account.id,
-    name: account.name,
-    email: account.email,
-    mobile: account.mobile || '',
-    notifications: account.notifications || existing.notifications,
+    ...existing, userId: account.id, name: account.name, email: account.email,
+    mobile: account.mobile || '', notifications: account.notifications || existing.notifications,
     updatedAt: new Date().toISOString(),
   }));
 }
 
 async function requireAuth(req, _res, next) {
   try {
-    const header = req.headers && req.headers.authorization;
+    const header = req.headers?.authorization;
     const match = typeof header === 'string' ? header.match(/^Bearer\s+(.+)$/i) : null;
     const token = match ? match[1].trim() : '';
     const payload = verifyAuthToken(token);
@@ -156,14 +139,8 @@ router.post('/signup', asyncHandler(async (req, res) => {
   let created = null;
 
   await updateStore('users', (users) => {
-    if (users.find((u) => u.email === email)) {
-      throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'An account with this email already exists. Please sign in instead.');
-    }
-    created = {
-      id: crypto.randomUUID(), name, email, mobile, passwordHash: hash, passwordSalt: salt,
-      notifications: { inApp: true, desktop: true, email: true, sms: true },
-      createdAt: now, updatedAt: now, lastLoginAt: now,
-    };
+    if (users.find((u) => u.email === email)) throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'An account with this email already exists.');
+    created = { id: crypto.randomUUID(), name, email, mobile, passwordHash: hash, passwordSalt: salt, notifications: { inApp: true, desktop: true, email: true, sms: true }, createdAt: now, updatedAt: now, lastLoginAt: now };
     return [...users, created];
   });
 
@@ -181,35 +158,71 @@ router.post('/login', asyncHandler(async (req, res) => {
   const users = await readStore('users');
   const account = users.find((u) => u.email === email);
   if (!account || !verifyPassword(password, account.passwordHash, account.passwordSalt)) {
-    throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password. Please try again.');
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
   }
 
   const now = new Date().toISOString();
   let updated = account;
-  await updateStore('users', (list) =>
-    list.map((u) => (u.id === account.id ? (updated = { ...u, lastLoginAt: now }) : u))
-  );
+  await updateStore('users', (list) => list.map((u) => (u.id === account.id ? (updated = { ...u, lastLoginAt: now }) : u)));
 
   await syncLegacyUserProfile(updated);
   const session = signAuthToken(updated, input.rememberMe !== false);
   res.status(200).json({ success: true, data: { user: toPublicAccount(updated), token: session.token, expiresAt: session.expiresAt } });
 }));
 
-router.get('/me', requireAuth, asyncHandler(async (req, res) => {
-  res.status(200).json({ success: true, data: req.user });
-}));
+router.get('/me', requireAuth, asyncHandler(async (req, res) => res.status(200).json({ success: true, data: req.user })));
 
 router.post('/logout', requireAuth, asyncHandler(async (req, res) => {
-  revokeAuthToken(req.authToken);
+  const now = Date.now();
+  for (const [jti, exp] of revokedTokens.entries()) if (exp <= now) revokedTokens.delete(jti);
+  const payload = verifyAuthToken(req.authToken);
+  if (payload?.jti) revokedTokens.set(payload.jti, payload.exp);
   res.status(200).json({ success: true, data: { loggedOut: true } });
 }));
 
-Object.assign(router, {
-  requireAuth,
-  toPublicAccount,
-  syncLegacyUserProfile,
-  EMAIL_PATTERN,
-  MOBILE_PATTERN,
-});
+// /api/user sub-router (Profile & Notification Channels)
+const userRouter = express.Router();
+userRouter.use(requireAuth);
+userRouter.get('/', asyncHandler(async (req, res) => res.status(200).json({ success: true, data: req.user })));
 
+userRouter.put('/', asyncHandler(async (req, res) => {
+  const body = req.body || {};
+  const userId = req.authAccount.id;
+  let updatedAccount = null;
+
+  await updateStore('users', (users) => {
+    const existing = users.find((u) => u.id === userId);
+    if (!existing) throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');
+
+    const name = body.name !== undefined ? String(body.name).trim().slice(0, 100) : existing.name;
+    if (!name) throw new AppError(400, 'INVALID_NAME', 'Owner name cannot be empty.');
+
+    const email = body.email !== undefined ? String(body.email).trim().toLowerCase() : existing.email;
+    if (!email || !EMAIL_PATTERN.test(email)) throw new AppError(400, 'INVALID_EMAIL', 'Please enter a valid email address.');
+    if (email !== existing.email && users.some((u) => u.id !== userId && u.email === email)) {
+      throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'That email address is already registered to another account.');
+    }
+
+    const mobile = body.mobile !== undefined ? String(body.mobile).trim() : existing.mobile || '';
+    if (mobile && !MOBILE_PATTERN.test(mobile)) throw new AppError(400, 'INVALID_MOBILE', 'Please enter a valid mobile number (e.g., +8801XXXXXXXXX).');
+
+    const incoming = body.notifications && typeof body.notifications === 'object' ? body.notifications : {};
+    const prev = existing.notifications || {};
+    const notifications = {
+      inApp: incoming.inApp !== undefined ? Boolean(incoming.inApp) : prev.inApp !== false,
+      desktop: incoming.desktop !== undefined ? Boolean(incoming.desktop) : prev.desktop !== false,
+      email: incoming.email !== undefined ? Boolean(incoming.email) : prev.email !== false,
+      sms: incoming.sms !== undefined ? Boolean(incoming.sms) : prev.sms !== false,
+    };
+
+    updatedAccount = { ...existing, name, email, mobile, notifications, updatedAt: new Date().toISOString() };
+    return users.map((u) => (u.id === userId ? updatedAccount : u));
+  });
+
+  await syncLegacyUserProfile(updatedAccount);
+  res.status(200).json({ success: true, data: toPublicAccount(updatedAccount) });
+}));
+
+router.requireAuth = requireAuth;
+router.userRouter = userRouter;
 module.exports = router;

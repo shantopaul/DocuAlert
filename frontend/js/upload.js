@@ -1,7 +1,7 @@
 /**
- * Guided Upload Page Script
- * Validates 20 MB file limit & 200 MB quota, applies smart presets per document type,
- * previews images/PDFs safely in memory, and uploads via FormData.
+ * Document Upload Page Script
+ * Checks file type, 20 MB size limit, 200 MB quota, previews image/PDF,
+ * applies smart priority recommendations, and uploads via FormData.
  */
 (function initUploadPage(global) {
   'use strict';
@@ -10,12 +10,6 @@
   const UI = global.DocuAlertUI;
   const MAX_BYTES = 20 * 1024 * 1024;
   const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-  const PLACEHOLDERS = {
-    Passport: 'e.g., Personal e-Passport (BD)', NID: 'e.g., National ID Smart Card',
-    'Driving License': 'e.g., Smart Driving License', 'Birth Certificate': 'e.g., Digital Birth Registration Certificate',
-    Certificate: 'e.g., University / Board Academic Certificate', 'Trade License': 'e.g., City Corporation Trade License 2026',
-    'Vehicle Document': 'e.g., Vehicle Registration / Tax Token', Other: 'e.g., Insurance Policy, Lease Agreement, Tax Return',
-  };
 
   let selectedFile = null;
   let previewUrl = null;
@@ -23,31 +17,15 @@
   let lastSuggestion = null;
   let storageSummary = null;
 
-  function updateStepper() {
-    const s1 = document.getElementById('upload-step-1');
-    const s2 = document.getElementById('upload-step-2');
-    const s3 = document.getElementById('upload-step-3');
-    if (!s1 || !s2 || !s3) return;
-    const hasFile = Boolean(selectedFile);
-    const remYes = document.querySelector('input[name="reminderNeeded"]:checked')?.value === 'true';
-    const done = Boolean(document.getElementById('doc-name')?.value.trim()) && (!remYes || Boolean(document.getElementById('doc-expiry-date')?.value));
-    s1.classList.toggle('is-done', hasFile); s1.classList.toggle('is-active', !hasFile);
-    s2.classList.toggle('is-done', hasFile && done); s2.classList.toggle('is-active', hasFile && !done);
-    s3.classList.toggle('is-done', hasFile && done); s3.classList.toggle('is-active', hasFile && done);
-  }
-
   function clearFile() {
     selectedFile = null;
     if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
     document.getElementById('upload-file-input').value = '';
     document.getElementById('upload-dropzone')?.classList.remove('is-has-file');
-    const hd = document.getElementById('dropzone-heading');
-    if (hd) hd.textContent = 'Drop document image or PDF here';
     document.getElementById('file-preview-box').hidden = true;
     const img = document.getElementById('file-preview-img');
     img.hidden = true; img.removeAttribute('src');
     document.getElementById('file-preview-pdf').hidden = true;
-    updateStepper();
   }
 
   function selectFile(file) {
@@ -62,8 +40,6 @@
     selectedFile = file;
 
     document.getElementById('upload-dropzone')?.classList.add('is-has-file');
-    const hd = document.getElementById('dropzone-heading');
-    if (hd) hd.textContent = 'File ready — drop another to replace';
     document.getElementById('file-preview-box').hidden = false;
     document.getElementById('file-preview-name').textContent = `${file.name} (${UI.formatBytes(file.size)})`;
 
@@ -73,11 +49,7 @@
     else { img.hidden = true; pdf.hidden = false; }
 
     const nameEl = document.getElementById('doc-name');
-    if (nameEl && !nameEl.value.trim()) {
-      const cleaned = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-      if (cleaned) nameEl.value = cleaned;
-    }
-    updateStepper();
+    if (nameEl && !nameEl.value.trim()) nameEl.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
   }
 
   function renderSmartPreview(s, chosenPriority) {
@@ -89,7 +61,7 @@
     const chEl = document.getElementById('smart-channels-row');
 
     if (!remYes) {
-      reasonEl.textContent = 'Vault-only mode active: document stays AES-256 encrypted in R2 without expiry reminder notifications.';
+      reasonEl.textContent = 'Vault-only mode: file stays AES-256 encrypted in R2 without expiry reminder alerts.';
       if (milEl) milEl.innerHTML = '';
       chEl.innerHTML = '<span class="channel-chip">Encrypted Vault Only</span>';
       return;
@@ -116,22 +88,12 @@
       c.classList.toggle('is-selected', !val && !sens);
     });
     if (lastSuggestion) renderSmartPreview(lastSuggestion, document.getElementById('doc-priority')?.value);
-    updateStepper();
   }
 
   async function refreshSmartDefaults(applyDefaults) {
     const docType = document.getElementById('doc-type').value;
     const catEl = document.getElementById('doc-category');
     const priEl = document.getElementById('doc-priority');
-
-    document.querySelectorAll('#doc-type-chips .doc-type-chip').forEach((c) => {
-      const match = c.getAttribute('data-doc-type') === docType;
-      c.classList.toggle('is-active', match);
-      c.setAttribute('aria-pressed', match ? 'true' : 'false');
-    });
-    const nameEl = document.getElementById('doc-name');
-    if (nameEl && PLACEHOLDERS[docType]) nameEl.placeholder = PLACEHOLDERS[docType];
-
     try {
       const s = await API.suggestReminder({ documentType: docType, category: applyDefaults ? '' : catEl.value });
       lastSuggestion = s;
@@ -147,7 +109,6 @@
   }
 
   function bindEvents() {
-    const dropzone = document.getElementById('upload-dropzone');
     const fileInput = document.getElementById('upload-file-input');
     const typeEl = document.getElementById('doc-type');
     const submitBtn = document.getElementById('upload-submit-btn');
@@ -155,18 +116,6 @@
     fileInput.addEventListener('change', () => selectFile(fileInput.files[0]));
     document.getElementById('change-file-btn')?.addEventListener('click', () => fileInput.click());
     document.getElementById('clear-file-btn').addEventListener('click', clearFile);
-
-    ['dragenter', 'dragover'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('is-dragover'); }));
-    ['dragleave', 'drop'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('is-dragover'); }));
-    dropzone.addEventListener('drop', (e) => { if (e.dataTransfer?.files?.[0]) selectFile(e.dataTransfer.files[0]); });
-
-    document.querySelectorAll('#doc-type-chips .doc-type-chip').forEach((c) => c.addEventListener('click', () => {
-      typeEl.value = c.getAttribute('data-doc-type');
-      priorityEdited = false;
-      refreshSmartDefaults(true);
-    }));
-    document.getElementById('doc-name')?.addEventListener('input', updateStepper);
-    document.getElementById('doc-expiry-date')?.addEventListener('change', updateStepper);
     document.querySelectorAll('input[name="reminderNeeded"], input[name="isSensitive"]').forEach((r) => r.addEventListener('change', syncChoiceCards));
     typeEl.addEventListener('change', () => { priorityEdited = false; refreshSmartDefaults(true); });
     document.getElementById('doc-category').addEventListener('change', () => refreshSmartDefaults(false));
@@ -218,10 +167,7 @@
     refreshSmartDefaults(true);
     UI.loadStorageSummary().then((s) => {
       storageSummary = s;
-      UI.applyStorageMeterUi(s, {
-        badge: 'upload-storage-badge', used: 'upload-storage-used', free: 'upload-storage-free',
-        files: 'upload-storage-files', fill: 'upload-storage-fill', bar: 'upload-storage-progressbar',
-      });
-    }).catch(() => { const b = document.getElementById('upload-storage-badge'); if (b) b.textContent = '200 MB limit'; });
+      UI.applyStorageMeterUi(s, { badge: 'upload-storage-badge', used: 'upload-storage-used', free: 'upload-storage-free', files: 'upload-storage-files', fill: 'upload-storage-fill', bar: 'upload-storage-progressbar' });
+    }).catch(() => {});
   });
 })(window);
