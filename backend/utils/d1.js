@@ -1,30 +1,21 @@
 /**
  * Cloudflare D1 SQLite HTTP Adapter
- * Stores all 5 app collections (users, documents, reminders, notifications, app_settings)
- * in real Cloudflare D1 tables using parameterized SQL over fetch().
+ * Reads and saves app tables (users, documents, reminders, notifications, app_settings) via D1 HTTP API.
  */
 'use strict';
 
 const { AppError } = require('../middleware/errorHandler');
 
-const PLACEHOLDER_TOKENS = new Set(['your_cloudflare_d1_api_token', 'your_d1_database_id']);
+const PLACEHOLDERS = new Set(['your_cloudflare_d1_api_token', 'your_d1_database_id']);
 let schemaInitializedFor = '';
 
 function getD1Config() {
   const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || process.env.R2_ACCOUNT_ID || '').trim();
   const databaseId = (process.env.D1_DATABASE_ID || '').trim();
   const apiToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
-
-  if (
-    !accountId ||
-    !databaseId ||
-    !apiToken ||
-    PLACEHOLDER_TOKENS.has(databaseId) ||
-    PLACEHOLDER_TOKENS.has(apiToken)
-  ) {
+  if (!accountId || !databaseId || !apiToken || PLACEHOLDERS.has(databaseId) || PLACEHOLDERS.has(apiToken)) {
     return null;
   }
-
   return {
     accountId,
     databaseId,
@@ -33,49 +24,32 @@ function getD1Config() {
   };
 }
 
-// Local tests can set DOCUALERT_DATA_DIR to force JSON files instead of D1.
 function isD1Configured() {
-  if (process.env.DOCUALERT_DATA_DIR) return false;
-  return Boolean(getD1Config());
+  return !process.env.DOCUALERT_DATA_DIR && Boolean(getD1Config());
 }
 
 async function executeQuery(sql, params = []) {
   const cfg = getD1Config();
-  if (!cfg) {
-    throw new AppError(503, 'D1_NOT_CONFIGURED', 'Cloudflare D1 database is not configured.');
-  }
+  if (!cfg) throw new AppError(503, 'D1_NOT_CONFIGURED', 'Cloudflare D1 database is not configured.');
 
   const response = await fetch(cfg.endpoint, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${cfg.apiToken}`,
-      'Content-Type': 'application/json',
-    },
+    headers: { Authorization: `Bearer ${cfg.apiToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ sql, params }),
   });
 
-  let payload = null;
-  try {
-    payload = await response.json();
-  } catch (_) {
-    payload = null;
-  }
-
+  const payload = await response.json().catch(() => null);
   if (!response.ok || !payload || payload.success === false) {
     const errMsg = payload?.errors?.[0]?.message || `Cloudflare D1 HTTP ${response.status}`;
-    console.error('[DocuAlert D1 Error]:', errMsg);
     throw new AppError(502, 'DATABASE_QUERY_FAILED', `Cloudflare D1 query failed: ${errMsg}`);
   }
-
   const first = Array.isArray(payload.result) ? payload.result[0] : null;
   return { results: first?.results || [], meta: first?.meta || {} };
 }
 
-// Runs CREATE TABLE IF NOT EXISTS for all 5 tables once per server session.
 async function ensureD1Schema() {
   const cfg = getD1Config();
   if (!cfg) return false;
-
   const sig = `${cfg.accountId}:${cfg.databaseId}`;
   if (schemaInitializedFor === sig) return true;
 
@@ -87,15 +61,12 @@ async function ensureD1Schema() {
     `CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT)`,
   ];
 
-  for (const sql of statements) {
-    await executeQuery(sql);
-  }
-
+  for (const sql of statements) await executeQuery(sql);
   schemaInitializedFor = sig;
   return true;
 }
 
-function safeParseJson(str, fallback) {
+function parseJson(str, fallback) {
   if (!str) return fallback;
   try {
     return JSON.parse(str);
@@ -104,215 +75,130 @@ function safeParseJson(str, fallback) {
   }
 }
 
-function parseMilestone(raw) {
-  if (raw === null || raw === undefined || raw === '') return null;
-  const num = Number(raw);
-  return Number.isFinite(num) && String(num) === String(raw) ? num : raw;
-}
+const DEFAULT_PREFS = { inApp: true, desktop: true, email: true, sms: true };
 
-// Column/mapping configuration per D1 table so reads and writes share one simple structure.
 const TABLE_CONFIGS = {
   users: {
     orderBy: 'created_at ASC',
-    columns: [
-      'id', 'name', 'email', 'mobile', 'password_hash', 'password_salt',
-      'vault_lock_enabled', 'vault_pin_hash', 'vault_pin_salt',
-      'notifications_json', 'created_at', 'updated_at', 'last_login_at',
-    ],
+    columns: ['id', 'name', 'email', 'mobile', 'password_hash', 'password_salt', 'notifications_json', 'created_at', 'updated_at', 'last_login_at'],
     fromRow: (r) => ({
-      id: r.id,
-      name: r.name,
-      email: r.email,
-      mobile: r.mobile || '',
-      passwordHash: r.password_hash,
-      passwordSalt: r.password_salt,
-      vaultLockEnabled: Boolean(r.vault_lock_enabled),
-      vaultPinHash: r.vault_pin_hash || null,
-      vaultPinSalt: r.vault_pin_salt || null,
-      notifications: safeParseJson(r.notifications_json, { inApp: true, desktop: true, email: true, sms: true }),
-      createdAt: r.created_at || null,
-      updatedAt: r.updated_at || null,
-      lastLoginAt: r.last_login_at || null,
+      id: r.id, name: r.name, email: r.email, mobile: r.mobile || '',
+      passwordHash: r.password_hash, passwordSalt: r.password_salt,
+      notifications: parseJson(r.notifications_json, DEFAULT_PREFS),
+      createdAt: r.created_at || null, updatedAt: r.updated_at || null, lastLoginAt: r.last_login_at || null,
     }),
     toParams: (u) => [
       u.id, u.name, u.email, u.mobile || '', u.passwordHash, u.passwordSalt,
-      u.vaultLockEnabled ? 1 : 0, u.vaultPinHash || null, u.vaultPinSalt || null,
-      JSON.stringify(u.notifications || {}), u.createdAt || null, u.updatedAt || null, u.lastLoginAt || null,
+      JSON.stringify(u.notifications || DEFAULT_PREFS), u.createdAt || null, u.updatedAt || null, u.lastLoginAt || null,
     ],
   },
   documents: {
     orderBy: 'created_at ASC',
     columns: [
-      'id', 'user_id', 'name', 'document_type', 'category', 'is_sensitive',
-      'issue_date', 'expiry_date', 'reminder_needed', 'priority',
-      'r2_key', 'original_file_name', 'mime_type', 'file_size',
-      'encryption_iv', 'encryption_auth_tag', 'encryption_algorithm',
-      'connection_note', 'created_at', 'updated_at', 'last_renewed_at',
+      'id', 'user_id', 'name', 'document_type', 'category', 'is_sensitive', 'issue_date', 'expiry_date',
+      'reminder_needed', 'priority', 'r2_key', 'original_file_name', 'mime_type', 'file_size',
+      'encryption_iv', 'encryption_auth_tag', 'encryption_algorithm', 'connection_note', 'created_at', 'updated_at', 'last_renewed_at',
     ],
     fromRow: (r) => ({
-      id: r.id,
-      userId: r.user_id || null,
-      name: r.name,
-      documentType: r.document_type,
-      category: r.category,
-      isSensitive: Boolean(r.is_sensitive),
-      issueDate: r.issue_date || null,
-      expiryDate: r.expiry_date || null,
-      reminderNeeded: Boolean(r.reminder_needed),
-      priority: r.priority,
-      r2Key: r.r2_key || null,
-      originalFileName: r.original_file_name || null,
-      mimeType: r.mime_type || null,
-      fileSize: r.file_size !== null ? Number(r.file_size) : null,
-      encryptionIv: r.encryption_iv || null,
-      encryptionAuthTag: r.encryption_auth_tag || null,
-      encryptionAlgorithm: r.encryption_algorithm || 'aes-256-gcm',
-      connectionNote: r.connection_note || '',
-      createdAt: r.created_at || null,
-      updatedAt: r.updated_at || null,
+      id: r.id, userId: r.user_id || null, name: r.name, documentType: r.document_type, category: r.category,
+      isSensitive: Boolean(r.is_sensitive), issueDate: r.issue_date || null, expiryDate: r.expiry_date || null,
+      reminderNeeded: Boolean(r.reminder_needed), priority: r.priority, r2Key: r.r2_key || null,
+      originalFileName: r.original_file_name || null, mimeType: r.mime_type || null,
+      fileSize: r.file_size !== null ? Number(r.file_size) : null, encryptionIv: r.encryption_iv || null,
+      encryptionAuthTag: r.encryption_auth_tag || null, encryptionAlgorithm: r.encryption_algorithm || 'aes-256-gcm',
+      connectionNote: r.connection_note || '', createdAt: r.created_at || null, updatedAt: r.updated_at || null,
       lastRenewedAt: r.last_renewed_at || null,
     }),
     toParams: (d) => [
-      d.id, d.userId || null, d.name, d.documentType, d.category, d.isSensitive ? 1 : 0,
-      d.issueDate || null, d.expiryDate || null, d.reminderNeeded ? 1 : 0, d.priority,
-      d.r2Key || null, d.originalFileName || null, d.mimeType || null, d.fileSize ?? null,
-      d.encryptionIv || null, d.encryptionAuthTag || null, d.encryptionAlgorithm || 'aes-256-gcm',
-      d.connectionNote || '', d.createdAt || null, d.updatedAt || null, d.lastRenewedAt || null,
+      d.id, d.userId || null, d.name, d.documentType, d.category, d.isSensitive ? 1 : 0, d.issueDate || null,
+      d.expiryDate || null, d.reminderNeeded ? 1 : 0, d.priority, d.r2Key || null, d.originalFileName || null,
+      d.mimeType || null, d.fileSize ?? null, d.encryptionIv || null, d.encryptionAuthTag || null,
+      d.encryptionAlgorithm || 'aes-256-gcm', d.connectionNote || '', d.createdAt || null, d.updatedAt || null, d.lastRenewedAt || null,
     ],
   },
   reminders: {
     orderBy: 'created_at ASC',
     columns: [
-      'id', 'user_id', 'document_id', 'document_name', 'document_type', 'category',
-      'priority', 'expiry_date', 'schedule_days_json', 'channels_json',
-      'enabled', 'sent_milestones_json', 'last_notified_at', 'created_at', 'updated_at',
+      'id', 'user_id', 'document_id', 'document_name', 'document_type', 'category', 'priority',
+      'expiry_date', 'schedule_days_json', 'channels_json', 'enabled', 'sent_milestones_json', 'last_notified_at', 'created_at', 'updated_at',
     ],
     fromRow: (r) => ({
-      id: r.id,
-      userId: r.user_id || null,
-      documentId: r.document_id,
-      documentName: r.document_name || '',
-      documentType: r.document_type || 'Other',
-      category: r.category || 'Other',
-      priority: r.priority,
-      expiryDate: r.expiry_date || null,
-      scheduleDays: safeParseJson(r.schedule_days_json, []),
-      channels: safeParseJson(r.channels_json, {}),
-      enabled: Boolean(r.enabled),
-      sentMilestones: safeParseJson(r.sent_milestones_json, []),
-      lastNotifiedAt: r.last_notified_at || null,
-      createdAt: r.created_at || null,
-      updatedAt: r.updated_at || null,
+      id: r.id, userId: r.user_id || null, documentId: r.document_id, documentName: r.document_name || '',
+      documentType: r.document_type || 'Other', category: r.category || 'Other', priority: r.priority,
+      expiryDate: r.expiry_date || null, scheduleDays: parseJson(r.schedule_days_json, []),
+      channels: parseJson(r.channels_json, {}), enabled: Boolean(r.enabled),
+      sentMilestones: parseJson(r.sent_milestones_json, []), lastNotifiedAt: r.last_notified_at || null,
+      createdAt: r.created_at || null, updatedAt: r.updated_at || null,
     }),
     toParams: (r) => [
       r.id, r.userId || null, r.documentId, r.documentName || '', r.documentType || 'Other',
-      r.category || 'Other', r.priority, r.expiryDate || null,
-      JSON.stringify(r.scheduleDays || []), JSON.stringify(r.channels || {}),
-      r.enabled === false ? 0 : 1, JSON.stringify(r.sentMilestones || []),
+      r.category || 'Other', r.priority, r.expiryDate || null, JSON.stringify(r.scheduleDays || []),
+      JSON.stringify(r.channels || {}), r.enabled === false ? 0 : 1, JSON.stringify(r.sentMilestones || []),
       r.lastNotifiedAt || null, r.createdAt || null, r.updatedAt || null,
     ],
   },
   notifications: {
     orderBy: 'created_at DESC',
     columns: [
-      'id', 'user_id', 'document_id', 'reminder_id', 'document_name', 'document_type',
-      'category', 'priority', 'expiry_date', 'days_remaining', 'status', 'milestone',
-      'title', 'message', 'is_read', 'desktop_pending', 'channels_json', 'created_at',
+      'id', 'user_id', 'document_id', 'reminder_id', 'document_name', 'document_type', 'category', 'priority',
+      'expiry_date', 'days_remaining', 'status', 'milestone', 'title', 'message', 'is_read', 'desktop_pending', 'channels_json', 'created_at',
     ],
-    fromRow: (r) => ({
-      id: r.id,
-      userId: r.user_id || null,
-      documentId: r.document_id || null,
-      reminderId: r.reminder_id || null,
-      documentName: r.document_name || '',
-      documentType: r.document_type || 'Other',
-      category: r.category || 'Other',
-      priority: r.priority || 'Medium',
-      expiryDate: r.expiry_date || null,
-      daysRemaining:
-        r.days_remaining !== null && r.days_remaining !== undefined ? Number(r.days_remaining) : null,
-      status: r.status || 'Expiring Soon',
-      milestone: parseMilestone(r.milestone),
-      title: r.title,
-      message: r.message,
-      read: Boolean(r.is_read),
-      desktopPending: Boolean(r.desktop_pending),
-      channels: safeParseJson(r.channels_json, {}),
-      createdAt: r.created_at || null,
-    }),
+    fromRow: (r) => {
+      const mNum = Number(r.milestone);
+      const milestone = r.milestone === null || r.milestone === '' ? null : Number.isFinite(mNum) && String(mNum) === String(r.milestone) ? mNum : r.milestone;
+      return {
+        id: r.id, userId: r.user_id || null, documentId: r.document_id || null, reminderId: r.reminder_id || null,
+        documentName: r.document_name || '', documentType: r.document_type || 'Other', category: r.category || 'Other',
+        priority: r.priority || 'Medium', expiryDate: r.expiry_date || null,
+        daysRemaining: r.days_remaining !== null && r.days_remaining !== undefined ? Number(r.days_remaining) : null,
+        status: r.status || 'Expiring Soon', milestone, title: r.title, message: r.message,
+        read: Boolean(r.is_read), desktopPending: Boolean(r.desktop_pending),
+        channels: parseJson(r.channels_json, {}), createdAt: r.created_at || null,
+      };
+    },
     toParams: (n) => [
-      n.id, n.userId || null, n.documentId || null, n.reminderId || null,
-      n.documentName || '', n.documentType || 'Other', n.category || 'Other',
-      n.priority || 'Medium', n.expiryDate || null,
-      typeof n.daysRemaining === 'number' ? n.daysRemaining : null,
-      n.status || 'Expiring Soon',
-      n.milestone !== null && n.milestone !== undefined ? String(n.milestone) : null,
-      n.title || '', n.message || '', n.read ? 1 : 0, n.desktopPending ? 1 : 0,
-      JSON.stringify(n.channels || {}), n.createdAt || null,
+      n.id, n.userId || null, n.documentId || null, n.reminderId || null, n.documentName || '',
+      n.documentType || 'Other', n.category || 'Other', n.priority || 'Medium', n.expiryDate || null,
+      typeof n.daysRemaining === 'number' ? n.daysRemaining : null, n.status || 'Expiring Soon',
+      n.milestone !== null && n.milestone !== undefined ? String(n.milestone) : null, n.title || '',
+      n.message || '', n.read ? 1 : 0, n.desktopPending ? 1 : 0, JSON.stringify(n.channels || {}), n.createdAt || null,
     ],
   },
 };
 
 async function readD1Store(storeName, defaultFactory) {
   await ensureD1Schema();
-
   if (storeName === 'user') {
     const { results } = await executeQuery('SELECT value_json FROM app_settings WHERE key = ?', ['owner_profile']);
-    if (results.length > 0 && results[0].value_json) {
-      return safeParseJson(results[0].value_json, defaultFactory());
-    }
+    if (results.length > 0 && results[0].value_json) return parseJson(results[0].value_json, defaultFactory());
     const fallback = defaultFactory();
     await writeD1Store('user', fallback);
     return fallback;
   }
-
   const cfg = TABLE_CONFIGS[storeName];
-  if (!cfg) throw new Error(`Unsupported D1 store: ${storeName}`);
-
   const { results } = await executeQuery(`SELECT * FROM ${storeName} ORDER BY ${cfg.orderBy}`);
   return results.map(cfg.fromRow);
 }
 
-async function deleteRemovedIds(tableName, incomingRows) {
-  const { results } = await executeQuery(`SELECT id FROM ${tableName}`);
-  const keepIds = new Set(incomingRows.map((r) => r.id));
-  for (const row of results) {
-    if (!keepIds.has(row.id)) {
-      await executeQuery(`DELETE FROM ${tableName} WHERE id = ?`, [row.id]);
-    }
-  }
-}
-
 async function writeD1Store(storeName, data) {
   await ensureD1Schema();
-
   if (storeName === 'user') {
-    await executeQuery(
-      'INSERT OR REPLACE INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?)',
-      ['owner_profile', JSON.stringify(data || {}), new Date().toISOString()]
-    );
+    await executeQuery('INSERT OR REPLACE INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?)', [
+      'owner_profile', JSON.stringify(data || {}), new Date().toISOString(),
+    ]);
     return data;
   }
-
   const cfg = TABLE_CONFIGS[storeName];
-  if (!cfg) throw new Error(`Unsupported D1 store: ${storeName}`);
-
   const rows = Array.isArray(data) ? data : [];
-  const placeholders = cfg.columns.map(() => '?').join(', ');
-  const sql = `INSERT OR REPLACE INTO ${storeName} (${cfg.columns.join(', ')}) VALUES (${placeholders})`;
+  const sql = `INSERT OR REPLACE INTO ${storeName} (${cfg.columns.join(', ')}) VALUES (${cfg.columns.map(() => '?').join(', ')})`;
+  for (const item of rows) await executeQuery(sql, cfg.toParams(item));
 
-  for (const item of rows) {
-    await executeQuery(sql, cfg.toParams(item));
+  const keepIds = new Set(rows.map((r) => r.id));
+  const { results } = await executeQuery(`SELECT id FROM ${storeName}`);
+  for (const row of results) {
+    if (!keepIds.has(row.id)) await executeQuery(`DELETE FROM ${storeName} WHERE id = ?`, [row.id]);
   }
-  await deleteRemovedIds(storeName, rows);
   return rows;
 }
 
-module.exports = {
-  getD1Config,
-  isD1Configured,
-  executeQuery,
-  ensureD1Schema,
-  readD1Store,
-  writeD1Store,
-};
+module.exports = { isD1Configured, ensureD1Schema, readD1Store, writeD1Store };

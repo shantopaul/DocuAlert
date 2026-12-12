@@ -1,34 +1,27 @@
 /**
- * User Profile & Vault Lock Routes (/api/user)
- * Reads/updates owner profile & alert preferences and handles Vault PIN verify/lock.
+ * User Profile & Notification Preferences Routes (/api/user)
+ * Reads and updates the signed-in owner's contact details and alert channel switches.
  */
 'use strict';
 
 const express = require('express');
 const { updateStore } = require('../utils/storage');
-const { toPublicAccount, syncLegacyUserProfile } = require('../services/authService');
 const {
-  hashPin,
-  verifyPin,
-  createVaultSession,
-  revokeVaultSession,
-  clearVaultSessions,
   requireAuth,
-} = require('../middleware/auth');
+  toPublicAccount,
+  syncLegacyUserProfile,
+  EMAIL_PATTERN,
+  MOBILE_PATTERN,
+} = require('./auth');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
 
 const router = express.Router();
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MOBILE_PATTERN = /^[+]?[0-9\s\-()]{7,20}$/;
-
 router.use(requireAuth);
 
-// GET /api/user — Return current signed-in user profile and settings
 router.get('/', asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: req.user });
 }));
 
-// PUT /api/user — Update name, email, mobile, notification switches, or Vault PIN
 router.put('/', asyncHandler(async (req, res) => {
   const body = req.body || {};
   const userId = req.authAccount.id;
@@ -42,105 +35,31 @@ router.put('/', asyncHandler(async (req, res) => {
     if (!name) throw new AppError(400, 'INVALID_NAME', 'Owner name cannot be empty.');
 
     const email = body.email !== undefined ? String(body.email).trim().toLowerCase() : existing.email;
-    if (!email || !EMAIL_PATTERN.test(email)) {
-      throw new AppError(400, 'INVALID_EMAIL', 'Please enter a valid email address.');
-    }
+    if (!email || !EMAIL_PATTERN.test(email)) throw new AppError(400, 'INVALID_EMAIL', 'Please enter a valid email address.');
     if (email !== existing.email && users.some((u) => u.id !== userId && u.email === email)) {
       throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'That email address is already registered to another account.');
     }
 
     const mobile = body.mobile !== undefined ? String(body.mobile).trim() : existing.mobile || '';
     if (mobile && !MOBILE_PATTERN.test(mobile)) {
-      throw new AppError(
-        400,
-        'INVALID_MOBILE',
-        'Please enter a valid mobile number (e.g., +8801XXXXXXXXX) for High-priority SMS alerts.'
-      );
+      throw new AppError(400, 'INVALID_MOBILE', 'Please enter a valid mobile number (e.g., +8801XXXXXXXXX).');
     }
 
-    let vaultPinHash = existing.vaultPinHash || null;
-    let vaultPinSalt = existing.vaultPinSalt || null;
-    const vaultLockEnabled =
-      body.vaultLockEnabled !== undefined ? Boolean(body.vaultLockEnabled) : Boolean(existing.vaultLockEnabled);
-    const newPin = body.vaultPin !== undefined ? String(body.vaultPin).trim() : '';
-
-    if (newPin) {
-      const hashed = hashPin(newPin);
-      vaultPinHash = hashed.hash;
-      vaultPinSalt = hashed.salt;
-      clearVaultSessions();
-    }
-
-    if (vaultLockEnabled && (!vaultPinHash || !vaultPinSalt)) {
-      throw new AppError(400, 'VAULT_PIN_REQUIRED', 'Set a Vault PIN (4–32 characters) before enabling Vault Lock.');
-    }
-    if (!vaultLockEnabled && existing.vaultLockEnabled) {
-      clearVaultSessions();
-    }
-
-    const incomingPrefs = body.notifications && typeof body.notifications === 'object' ? body.notifications : {};
-    const prevPrefs = existing.notifications || {};
+    const incoming = body.notifications && typeof body.notifications === 'object' ? body.notifications : {};
+    const prev = existing.notifications || {};
     const notifications = {
-      inApp: incomingPrefs.inApp !== undefined ? Boolean(incomingPrefs.inApp) : prevPrefs.inApp !== false,
-      desktop: incomingPrefs.desktop !== undefined ? Boolean(incomingPrefs.desktop) : prevPrefs.desktop !== false,
-      email: incomingPrefs.email !== undefined ? Boolean(incomingPrefs.email) : prevPrefs.email !== false,
-      sms: incomingPrefs.sms !== undefined ? Boolean(incomingPrefs.sms) : prevPrefs.sms !== false,
+      inApp: incoming.inApp !== undefined ? Boolean(incoming.inApp) : prev.inApp !== false,
+      desktop: incoming.desktop !== undefined ? Boolean(incoming.desktop) : prev.desktop !== false,
+      email: incoming.email !== undefined ? Boolean(incoming.email) : prev.email !== false,
+      sms: incoming.sms !== undefined ? Boolean(incoming.sms) : prev.sms !== false,
     };
 
-    updatedAccount = {
-      ...existing,
-      name,
-      email,
-      mobile,
-      vaultLockEnabled,
-      vaultPinHash,
-      vaultPinSalt,
-      notifications,
-      updatedAt: new Date().toISOString(),
-    };
-
+    updatedAccount = { ...existing, name, email, mobile, notifications, updatedAt: new Date().toISOString() };
     return users.map((u) => (u.id === userId ? updatedAccount : u));
   });
 
   await syncLegacyUserProfile(updatedAccount);
   res.status(200).json({ success: true, data: toPublicAccount(updatedAccount) });
-}));
-
-// POST /api/user/auth — Verify Owner Vault PIN and return a temporary X-Vault-Token
-router.post('/auth', asyncHandler(async (req, res) => {
-  const user = req.authAccount;
-  if (!user.vaultLockEnabled || !user.vaultPinHash || !user.vaultPinSalt) {
-    return res.status(200).json({
-      success: true,
-      data: { unlocked: true, vaultLockEnabled: false, vaultToken: null, token: null, expiresAt: null },
-    });
-  }
-
-  const pin = String((req.body && req.body.pin) || '').trim();
-  if (!verifyPin(pin, user.vaultPinHash, user.vaultPinSalt)) {
-    throw new AppError(401, 'INVALID_PIN', 'Incorrect Vault PIN. Please try again.');
-  }
-
-  const session = createVaultSession();
-  return res.status(200).json({
-    success: true,
-    data: {
-      unlocked: true,
-      vaultLockEnabled: true,
-      vaultToken: session.token,
-      token: session.token,
-      expiresAt: session.expiresAt,
-    },
-  });
-}));
-
-// POST /api/user/lock — Immediately lock active Vault PIN session token
-router.post('/lock', asyncHandler(async (req, res) => {
-  const vaultToken = req.headers['x-vault-token'];
-  if (typeof vaultToken === 'string' && vaultToken.trim()) {
-    revokeVaultSession(vaultToken.trim());
-  }
-  res.status(200).json({ success: true, data: { locked: true } });
 }));
 
 module.exports = router;

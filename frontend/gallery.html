@@ -293,36 +293,6 @@
       </div>
     </div>
 
-    <!-- Vault PIN Unlock Modal -->
-    <div class="modal-backdrop" id="pin-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
-      <div class="modal">
-        <div class="modal-header">
-          <div>
-            <h2 id="pin-modal-title">Vault Locked — Enter Owner PIN</h2>
-            <p class="panel-subtitle">Verify your Owner PIN to decrypt and view stored documents</p>
-          </div>
-          <button type="button" class="icon-btn" data-close-modal aria-label="Close PIN modal">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-        <form id="pin-unlock-form">
-          <div class="modal-body">
-            <div class="form-field">
-              <label class="form-label" for="vault-pin-input">Owner Vault PIN *</label>
-              <input type="password" id="vault-pin-input" class="form-input" minlength="4" maxlength="32" required autocomplete="current-password" placeholder="Enter your Vault PIN" />
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
-            <button type="submit" class="btn btn-primary" id="pin-unlock-btn">Unlock &amp; Decrypt</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
     <!-- Edit Document Modal -->
     <div class="modal-backdrop" id="edit-modal" hidden role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
       <div class="modal">
@@ -483,7 +453,6 @@
       </div>
     </div>
 
-    <script src="js/config.js"></script>
     <script src="js/api.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/gallery.js"></script>
