@@ -1,6 +1,6 @@
 /**
  * Login & Sign Up Page Script
- * Manages Sign In / Create Account tabs, password strength meter, and redirect after auth.
+ * Handles Sign In / Create Account tabs, password show/hide buttons, and auth submit.
  */
 (function initAuthPage(global) {
   'use strict';
@@ -38,35 +38,20 @@
     document.getElementById(isSignup ? 'signup-name' : 'login-email')?.focus();
   }
 
-  function updatePasswordMeters() {
-    const pw = document.getElementById('signup-password').value;
-    const confirm = document.getElementById('signup-confirm').value;
-    let score = 0;
-    if (pw) {
-      if (pw.length >= 8) score += 1;
-      if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score += 1;
-      if (/\d/.test(pw)) score += 1;
-      if (/[^A-Za-z0-9]/.test(pw) || pw.length >= 12) score += 1;
+  async function submitAuth(btnId, busyText, idleText, okMsg, action) {
+    const btn = document.getElementById(btnId);
+    btn.disabled = true;
+    btn.textContent = busyText;
+    try {
+      await action();
+      showAlert(okMsg, 'success');
+      global.setTimeout(() => global.location.replace(getRedirectTarget()), 350);
+    } catch (err) {
+      showAlert(err.message || 'Authentication failed.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = idleText;
     }
-
-    const levels = [
-      ['', 'Use 8+ chars with letters & numbers', ''],
-      ['is-weak', 'Weak — add uppercase, numbers or symbols', 'Weak'],
-      ['is-fair', 'Fair — add numbers or symbols to strengthen', 'Fair'],
-      ['is-good', 'Good password strength', 'Good'],
-      ['is-strong', 'Strong vault password', 'Strong'],
-    ];
-    const [cls, label, shortLabel] = levels[score];
-    document.querySelectorAll('#password-strength-meter .strength-bar').forEach((bar) => {
-      bar.className = 'strength-bar' + (Number(bar.getAttribute('data-bar')) <= score && cls ? ` ${cls}` : '');
-    });
-    document.getElementById('strength-label').textContent = label;
-    document.getElementById('strength-score').textContent = shortLabel;
-
-    const matchEl = document.getElementById('confirm-match-hint');
-    if (!confirm) { matchEl.textContent = ''; matchEl.className = 'match-hint'; }
-    else if (pw === confirm) { matchEl.textContent = 'Passwords match ✓'; matchEl.className = 'match-hint is-match'; }
-    else { matchEl.textContent = 'Passwords do not match'; matchEl.className = 'match-hint is-mismatch'; }
   }
 
   function bindEvents() {
@@ -84,57 +69,29 @@
       });
     });
 
-    document.getElementById('signup-password').addEventListener('input', updatePasswordMeters);
-    document.getElementById('signup-confirm').addEventListener('input', updatePasswordMeters);
-
-    document.getElementById('login-form').addEventListener('submit', async (e) => {
+    document.getElementById('login-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const email = document.getElementById('login-email').value.trim();
       const password = document.getElementById('login-password').value;
       const rememberMe = document.getElementById('login-remember').checked;
-      const btn = document.getElementById('login-submit-btn');
       if (!email || !password) return showAlert('Please enter both your email address and password.');
-
-      btn.disabled = true;
-      btn.textContent = 'Signing in...';
-      try {
-        await API.login({ email, password, rememberMe });
-        showAlert('Signed in cleanly! Redirecting to your vault...', 'success');
-        global.setTimeout(() => global.location.replace(getRedirectTarget()), 350);
-      } catch (err) {
-        showAlert(err.message || 'Sign in failed. Please check your credentials.');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Sign In to Vault';
-      }
+      submitAuth('login-submit-btn', 'Signing in...', 'Sign In to Vault', 'Signed in cleanly! Redirecting to your vault...', () => API.login({ email, password, rememberMe }));
     });
 
-    document.getElementById('signup-form').addEventListener('submit', async (e) => {
+    document.getElementById('signup-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const name = document.getElementById('signup-name').value.trim();
       const email = document.getElementById('signup-email').value.trim();
       const mobile = document.getElementById('signup-mobile').value.trim();
       const password = document.getElementById('signup-password').value;
       const confirmPassword = document.getElementById('signup-confirm').value;
-      const btn = document.getElementById('signup-submit-btn');
 
-      if (!name || name.length < 2) return showAlert('Please enter your full name (at least 2 characters).');
+      if (name.length < 2) return showAlert('Please enter your full name (at least 2 characters).');
       if (!email) return showAlert('Please enter a valid email address.');
       if (password.length < 8) return showAlert('Password must be at least 8 characters long.');
       if (password !== confirmPassword) return showAlert('Passwords do not match. Please verify both fields.');
 
-      btn.disabled = true;
-      btn.textContent = 'Creating account...';
-      try {
-        await API.signup({ name, email, mobile, password, confirmPassword });
-        showAlert('Account created! Opening your DocuAlert dashboard...', 'success');
-        global.setTimeout(() => global.location.replace(getRedirectTarget()), 400);
-      } catch (err) {
-        showAlert(err.message || 'Could not create account.');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Create Encrypted Vault Account';
-      }
+      submitAuth('signup-submit-btn', 'Creating account...', 'Create Encrypted Vault Account', 'Account created! Opening your DocuAlert dashboard...', () => API.signup({ name, email, mobile, password, confirmPassword }));
     });
   }
 
