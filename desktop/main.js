@@ -11,7 +11,7 @@ const { app, BrowserWindow, shell } = require('electron');
 const CLOUD_URL = (process.env.DOCUALERT_REMOTE_URL || 'https://docualert.shantopaul.com').trim().replace(/\/+$/, '');
 const ICON_PATH = path.join(
   app.isPackaged ? path.join(process.resourcesPath || '', 'app.asar.unpacked', 'desktop', 'assets') : path.join(__dirname, 'assets'),
-  process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+  process.platform === 'win32' ? 'icon.ico' : process.platform === 'darwin' ? 'icon-mac.png' : 'icon.png'
 );
 
 let mainWindow = null;
