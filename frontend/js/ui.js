@@ -240,7 +240,7 @@
       sidebar.innerHTML = `
         <a href="index.html" class="sidebar-brand"><div class="brand-mark" aria-hidden="true"><img src="assets/logo.svg" alt="" width="38" height="38" class="brand-logo-img"/></div><div class="brand-text"><span class="brand-name">DocuAlert</span><span class="brand-tagline">Encrypted Expiry Manager</span></div></a>
         <nav class="sidebar-nav">${NAV_ITEMS.map(([k, href, label, _mob, icon]) => `<a href="${href}" class="nav-link ${k === activeNavKey ? 'is-active' : ''}" data-nav="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icon}</svg><span>${label}</span></a>`).join('')}</nav>
-        <div class="sidebar-footer"><div class="vault-status-pill"><span class="vault-status-dot" id="vault-status-dot" aria-hidden="true"></span><div><strong>AES-256 + R2 Vault</strong><span id="vault-status-text">Checking security status...</span></div></div></div>`;
+        <div class="sidebar-footer"></div>`;
     }
 
     const backdrop = document.getElementById('sidebar-backdrop');
@@ -290,16 +290,6 @@
         if (b) { await API.markNotificationRead(b.getAttribute('data-mark-read')); await refreshNotificationsBell(); }
       });
       refreshNotificationsBell();
-    }
-
-    const dot = document.getElementById('vault-status-dot');
-    const txt = document.getElementById('vault-status-text');
-    if (dot && txt) {
-      API.getHealth().then((h) => {
-        const s = h.services || {};
-        dot.classList.toggle('is-ready', Boolean(s.encryptionKeyConfigured && s.r2Configured));
-        txt.textContent = s.encryptionKeyConfigured && s.r2Configured ? 'AES-256 Active • R2 Connected' : 'Configure .env keys';
-      }).catch(() => { txt.textContent = 'Server offline'; });
     }
   }
 

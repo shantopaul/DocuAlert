@@ -318,39 +318,6 @@ button {
   height: 16px;
 }
 
-.vault-status-pill {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--color-vault-soft);
-  border: 1px solid var(--color-vault-border);
-  font-size: 0.75rem;
-  line-height: 1.35;
-  color: var(--text-secondary);
-}
-
-.vault-status-pill strong {
-  display: block;
-  color: var(--color-vault);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.vault-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-full);
-  margin-top: 4px;
-  flex-shrink: 0;
-  background: var(--status-soon);
-}
-
-.vault-status-dot.is-ready {
-  background: var(--status-valid);
-}
-
 .sidebar-backdrop {
   display: none;
   position: fixed;
