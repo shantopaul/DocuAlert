@@ -1,25 +1,12 @@
 /**
  * Settings & Notification Profile Page Script
- * Loads/saves owner profile and alert channel toggles, shows /api/health status,
- * and triggers Test High-Priority Alerts.
+ * Loads/saves owner contact info & alert toggles and updates hero /api/health status.
  */
 (function initSettingsPage(global) {
   'use strict';
 
   const API = global.DocuAlertAPI;
   const UI = global.DocuAlertUI;
-
-  function setStatusBadge(elId, isReady, okLabel, warnLabel) {
-    const el = document.getElementById(elId);
-    if (!el) return;
-    el.className = `badge ${isReady ? 'badge-valid' : 'badge-soon'}`;
-    el.textContent = isReady ? okLabel : warnLabel;
-    const tile = el.closest('.status-tile');
-    if (tile) {
-      tile.classList.toggle('status-tile--ok', Boolean(isReady));
-      tile.classList.toggle('status-tile--warn', !isReady);
-    }
-  }
 
   async function loadProfileAndHealth() {
     try {
@@ -38,14 +25,6 @@
       setHero('hero-status-r2', s.r2Configured ? 'Connected' : 'Pending');
       setHero('hero-status-email', s.emailConfigured ? 'Ready' : 'Optional');
       setHero('hero-status-db', s.d1Configured ? 'D1 SQL' : 'Local');
-
-      setStatusBadge('status-aes-badge', s.encryptionKeyConfigured, 'Active', 'Set Key in .env');
-      setStatusBadge('status-r2-badge', s.r2Configured, 'Configured', 'Set R2 in .env');
-      setStatusBadge('status-email-badge', s.emailConfigured, 'Ready', 'Optional (.env)');
-      setStatusBadge('status-sms-badge', s.smsConfigured, 'Live Gateway', 'Demo Audit Mode');
-      document.getElementById('status-sms-provider-text').textContent = s.smsConfigured
-        ? `Provider: ${s.smsProvider || 'twilio'} (live delivery active)`
-        : `Provider: ${s.smsProvider || 'demo'} (logs SMS payload in Reminders Audit)`;
     } catch (err) {
       UI.showToast(err.message || 'Failed to load settings.', 'error');
     }
@@ -53,8 +32,6 @@
 
   function bindEvents() {
     const saveBtn = document.getElementById('settings-save-btn');
-    const testBtn = document.getElementById('send-test-alert-btn');
-
     document.getElementById('settings-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       saveBtn.disabled = true;
@@ -78,26 +55,6 @@
       } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = 'Save Settings';
-      }
-    });
-
-    testBtn.addEventListener('click', async () => {
-      testBtn.disabled = true;
-      testBtn.textContent = 'Sending Test Alert...';
-      const resultEl = document.getElementById('test-alert-result');
-      try {
-        const record = await API.sendTestNotification();
-        await UI.refreshNotificationsBell();
-        const sms = record.channels?.sms;
-        const smsHtml = sms?.payload ? `<div class="sms-payload-bubble"><strong>SMS → ${UI.escapeHtml(sms.to)}</strong><br/>${UI.escapeHtml(sms.payload)}</div>` : '';
-        resultEl.hidden = false;
-        resultEl.innerHTML = `<div class="smart-box"><div class="smart-box-header"><strong>Test Alert Dispatched</strong>${UI.renderPriorityBadge(record.priority)}</div><div class="badge-row">${UI.renderChannelChips(record.channels)}</div>${smsHtml}</div>`;
-        UI.showToast('Test High-Priority alert dispatched! Check bell & audit log.', 'success');
-      } catch (err) {
-        UI.showToast(err.message || 'Test alert failed.', 'error');
-      } finally {
-        testBtn.disabled = false;
-        testBtn.textContent = 'Send Test High-Priority Alert';
       }
     });
   }

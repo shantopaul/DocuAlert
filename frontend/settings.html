@@ -115,9 +115,8 @@
             </div>
           </section>
 
-          <div class="dashboard-split">
-            <!-- Left: Owner Profile & Contacts Form -->
-            <form id="settings-form" style="display: flex; flex-direction: column; gap: var(--space-5);">
+          <!-- Owner Profile & Contacts Form -->
+          <form id="settings-form" style="display: flex; flex-direction: column; gap: var(--space-5);">
               <section class="panel">
                 <div class="panel-header">
                   <div class="panel-title-group">
@@ -210,88 +209,6 @@
                 </div>
               </section>
             </form>
-
-            <!-- Right: Live System Security Status & Test Alert Trigger -->
-            <div style="display: flex; flex-direction: column; gap: var(--space-5);">
-              <section class="panel">
-                <div class="panel-header">
-                  <div class="panel-title-group">
-                    <div class="panel-title-row">
-                      <span class="reminder-panel-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                          <path d="M9 12l2 2 4-4" />
-                        </svg>
-                      </span>
-                      <div>
-                        <h2>System &amp; Vault Health</h2>
-                        <span class="panel-subtitle">Live status from /api/health (zero secrets exposed)</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="panel-body">
-                  <div class="status-grid" id="system-status-grid">
-                    <div class="status-tile">
-                      <div class="status-tile-head">
-                        <strong>AES-256-GCM Key</strong>
-                        <span class="badge badge-neutral" id="status-aes-badge">Checking</span>
-                      </div>
-                      <span class="form-hint">Mandatory in-memory encryption before upload</span>
-                    </div>
-                    <div class="status-tile">
-                      <div class="status-tile-head">
-                        <strong>Cloudflare R2</strong>
-                        <span class="badge badge-neutral" id="status-r2-badge">Checking</span>
-                      </div>
-                      <span class="form-hint">Private S3-compatible object vault</span>
-                    </div>
-                    <div class="status-tile">
-                      <div class="status-tile-head">
-                        <strong>Email (Nodemailer)</strong>
-                        <span class="badge badge-neutral" id="status-email-badge">Checking</span>
-                      </div>
-                      <span class="form-hint">Gmail App Password / SMTP delivery</span>
-                    </div>
-                    <div class="status-tile">
-                      <div class="status-tile-head">
-                        <strong>High-Priority SMS</strong>
-                        <span class="badge badge-neutral" id="status-sms-badge">Checking</span>
-                      </div>
-                      <span class="form-hint" id="status-sms-provider-text">Checking provider mode...</span>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <section class="panel">
-                <div class="panel-header">
-                  <div class="panel-title-group">
-                    <div class="panel-title-row">
-                      <span class="reminder-panel-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                        </svg>
-                      </span>
-                      <div>
-                        <h2>Test Multi-Channel Alert</h2>
-                        <span class="panel-subtitle">Trigger a High-priority test across In-App, Desktop, Email &amp; SMS</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="panel-body" style="display: flex; flex-direction: column; gap: var(--space-4);">
-                  <p class="form-hint">
-                    Save your Email and Mobile Number first, then send a test alert to inspect live channel responses and SMS payload formatting.
-                  </p>
-                  <button type="button" class="btn btn-primary" id="send-test-alert-btn">
-                    Send Test High-Priority Alert
-                  </button>
-                  <div id="test-alert-result" hidden></div>
-                </div>
-              </section>
-            </div>
-          </div>
         </main>
       </div>
     </div>

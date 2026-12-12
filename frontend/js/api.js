@@ -156,6 +156,5 @@
     listNotifications: (filters) => requestJson('/api/notifications', { query: filters }),
     markNotificationRead: (id) => requestJson(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),
     markAllNotificationsRead: () => requestJson('/api/notifications/read-all', { method: 'PATCH' }),
-    sendTestNotification: () => requestJson('/api/notifications/test', { method: 'POST' }),
   };
 })(window);

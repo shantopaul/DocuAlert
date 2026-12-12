@@ -175,18 +175,5 @@ router.patch('/:id/read', asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: updated });
 }));
 
-router.post('/test', asyncHandler(async (req, res) => {
-  const user = req.authAccount;
-  const d = new Date();
-  d.setDate(d.getDate() + 7);
-  const record = await dispatchExpiryNotification({
-    userId: user.id, documentName: 'Test Passport Alert', documentType: 'Passport', category: 'Travel',
-    priority: 'High', expiryDate: d.toISOString().slice(0, 10), daysRemaining: 7, status: 'Test', milestone: 'test',
-    customTitle: 'DocuAlert Test Notification',
-    customMessage: `Notification test for ${user.name || 'Owner'}. In-App, Email (${user.email || 'not set'}), and SMS (${user.mobile || 'not set'}) channels checked.`,
-  }, { user });
-  res.status(201).json({ success: true, data: record });
-}));
-
 router.dispatchExpiryNotification = dispatchExpiryNotification;
 module.exports = router;
