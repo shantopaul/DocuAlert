@@ -4,7 +4,6 @@
  */
 'use strict';
 
-const crypto = require('crypto');
 const express = require('express');
 const {
   CATEGORIES, DOCUMENT_TYPES, PRIORITIES, PRIORITY_RULES,
@@ -145,39 +144,6 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
     });
   }
   res.status(200).json({ success: true, data: sortSoonestExpiringFirst(list) });
-}));
-
-router.post('/', requireAuth, asyncHandler(async (req, res) => {
-  const payload = req.body || {};
-  const documentId = String(payload.documentId || '').trim();
-  if (!documentId) throw new AppError(400, 'DOCUMENT_ID_REQUIRED', 'Select a document to attach a reminder.');
-
-  const documents = await readStore('documents');
-  const doc = documents.find((d) => d.id === documentId && d.userId === req.user.id);
-  if (!doc) throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Document not found.');
-  if (!doc.expiryDate) throw new AppError(400, 'EXPIRY_DATE_REQUIRED', 'This document has no expiry date.');
-
-  const suggestion = suggestReminderConfig({ documentType: doc.documentType, category: doc.category });
-  const reqPriority = String(payload.priority || '').trim();
-  const priority = PRIORITIES.includes(reqPriority) ? reqPriority : suggestion.priority;
-  const rule = PRIORITY_RULES[priority] || PRIORITY_RULES.Medium;
-  const enabled = payload.enabled !== undefined ? Boolean(payload.enabled) : true;
-  const now = new Date().toISOString();
-
-  let saved = null;
-  await updateStore('reminders', (reminders) => {
-    const existing = reminders.find((r) => r.documentId === doc.id);
-    if (existing) {
-      saved = { ...existing, documentName: doc.name, documentType: doc.documentType, category: doc.category, expiryDate: doc.expiryDate, priority, scheduleDays: [...rule.scheduleDays], channels: { ...rule.channels }, enabled, updatedAt: now };
-      return reminders.map((r) => (r.documentId === doc.id ? saved : r));
-    }
-    saved = { id: crypto.randomUUID(), userId: doc.userId || req.user.id, documentId: doc.id, documentName: doc.name, documentType: doc.documentType, category: doc.category, expiryDate: doc.expiryDate, priority, scheduleDays: [...rule.scheduleDays], channels: { ...rule.channels }, enabled, sentMilestones: [], lastNotifiedAt: null, createdAt: now, updatedAt: now };
-    return [...reminders, saved];
-  });
-
-  await updateStore('documents', (list) => list.map((d) => (d.id === doc.id ? { ...d, reminderNeeded: true, priority, updatedAt: now } : d)));
-  const computed = computeDocumentStatus(doc.expiryDate, priority);
-  res.status(201).json({ success: true, data: { ...saved, status: computed.status, daysRemaining: computed.daysRemaining, smartRecommendation: suggestion } });
 }));
 
 router.put('/:id', requireAuth, asyncHandler(async (req, res) => {

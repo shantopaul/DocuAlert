@@ -1,23 +1,15 @@
 /**
  * Smart Reminders & Audit Log Page Script
- * Displays scheduled alerts with Pause/Resume/Remove, Smart Add Reminder suggestions,
- * and the High-Priority SMS Delivery Log.
+ * Displays scheduled alerts with Pause/Resume/Remove and the High-Priority SMS Delivery Log.
  */
 (function initRemindersPage(global) {
   'use strict';
 
   const API = global.DocuAlertAPI;
   const UI = global.DocuAlertUI;
-  const state = { documents: [], reminders: [], notifications: [], auditFilter: 'All' };
+  const state = { reminders: [], notifications: [], auditFilter: 'All' };
 
-  function buildChannelChips(priority) {
-    const chips = ['<span class="channel-chip">In-App</span>', '<span class="channel-chip">Desktop</span>'];
-    if (priority !== 'Low') chips.push('<span class="channel-chip channel-chip--sent">Email</span>');
-    if (priority === 'High') chips.push('<span class="channel-chip channel-chip--sms">SMS</span>');
-    return chips.join('');
-  }
-
-  function renderRemindersAndSelect() {
+  function renderReminders() {
     const active = state.reminders.filter((r) => r.enabled !== false);
     const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
     set('rem-stat-active', active.length);
@@ -26,17 +18,11 @@
     set('rem-stat-logs', state.notifications.length);
     set('reminders-count-badge', `${active.length} Active`);
 
-    const sel = document.getElementById('rem-doc-select');
-    const prev = sel.value;
-    const eligible = state.documents.filter((d) => Boolean(d.expiryDate));
-    sel.innerHTML = ['<option value="">Choose a document with an expiry date...</option>', ...eligible.map((d) => `<option value="${UI.escapeHtml(d.id)}">${UI.escapeHtml(d.name)} (${UI.escapeHtml(d.documentType)} • Exp: ${UI.escapeHtml(d.expiryDate)})</option>`)].join('');
-    if (prev && eligible.some((d) => d.id === prev)) sel.value = prev;
-
     const tbody = document.getElementById('reminders-tbody');
     const mobileList = document.getElementById('reminders-mobile-list');
     if (state.reminders.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><h3>No active reminders yet</h3><p>Select a document on the right or upload a document with Reminder Needed = Yes.</p></div></td></tr>';
-      if (mobileList) mobileList.innerHTML = '<div class="empty-state"><h3>No active reminders yet</h3><p>Select a document below or upload a document with alerts enabled.</p></div>';
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><h3>No active reminders yet</h3><p>Upload a document with Reminder Needed = Yes (or edit a document in Secure Gallery) to schedule smart expiry alerts.</p></div></td></tr>';
+      if (mobileList) mobileList.innerHTML = '<div class="empty-state"><h3>No active reminders yet</h3><p>Upload a document with Reminder Needed = Yes to schedule alerts.</p></div>';
       return;
     }
 
@@ -45,11 +31,14 @@
       const paused = rem.enabled === false;
       const pausedBadge = paused ? '<span class="badge badge-neutral">Paused</span>' : '';
       const countdown = UI.formatCountdown(rem.daysRemaining, rem.status);
-      const chips = buildChannelChips(rem.priority);
+      const chips = ['<span class="channel-chip">In-App</span>', '<span class="channel-chip">Desktop</span>'];
+      if (rem.priority !== 'Low') chips.push('<span class="channel-chip channel-chip--sent">Email</span>');
+      if (rem.priority === 'High') chips.push('<span class="channel-chip channel-chip--sms">SMS</span>');
+      const chipsHtml = chips.join('');
 
       rows.push(`<tr>
         <td><div class="doc-cell-title"><span>${UI.escapeHtml(rem.documentName)}</span>${pausedBadge}</div><div class="doc-cell-sub">${UI.escapeHtml(rem.documentType)} • ${UI.escapeHtml(rem.category)}</div></td>
-        <td><div class="badge-row">${UI.renderPriorityBadge(rem.priority)}${chips}</div></td>
+        <td><div class="badge-row">${UI.renderPriorityBadge(rem.priority)}${chipsHtml}</div></td>
         <td><div class="mono">${UI.escapeHtml(rem.expiryDate)}</div><div class="doc-cell-sub mono">${UI.escapeHtml(countdown)}</div></td>
         <td>${UI.renderStatusBadge(rem.status)}</td>
         <td><div class="table-actions"><button type="button" class="btn btn-secondary btn-sm" data-toggle-rem="${UI.escapeHtml(rem.id)}" data-enabled="${paused ? 'true' : 'false'}">${paused ? 'Resume' : 'Pause'}</button><button type="button" class="btn btn-ghost btn-sm" data-delete-rem="${UI.escapeHtml(rem.id)}">Remove</button></div></td>
@@ -58,7 +47,7 @@
       cards.push(`<article class="radar-mobile-card">
         <div class="radar-mobile-card-top"><div style="min-width:0"><div class="radar-mobile-card-title">${UI.escapeHtml(rem.documentName)}</div><div class="radar-mobile-card-sub">${UI.escapeHtml(rem.documentType)} • ${UI.escapeHtml(rem.category)}</div></div><div class="badge-row">${pausedBadge}${UI.renderStatusBadge(rem.status)}</div></div>
         <div class="badge-row">${UI.renderPriorityBadge(rem.priority)}<span class="badge badge-neutral mono">${UI.escapeHtml(rem.expiryDate)}</span><span class="badge badge-neutral mono">${UI.escapeHtml(countdown)}</span></div>
-        <div class="badge-row">${chips}</div>
+        <div class="badge-row">${chipsHtml}</div>
         <div class="radar-mobile-card-actions"><button type="button" class="btn btn-secondary btn-sm" data-toggle-rem="${UI.escapeHtml(rem.id)}" data-enabled="${paused ? 'true' : 'false'}">${paused ? 'Resume Alerts' : 'Pause Alerts'}</button><button type="button" class="btn btn-ghost btn-sm" data-delete-rem="${UI.escapeHtml(rem.id)}">Remove</button></div>
       </article>`);
     }
@@ -86,11 +75,10 @@
 
   async function loadAll() {
     try {
-      const [docs, reminders, notifData] = await Promise.all([API.listDocuments(), API.listReminders(), API.listNotifications()]);
-      state.documents = docs || [];
+      const [reminders, notifData] = await Promise.all([API.listReminders(), API.listNotifications()]);
       state.reminders = reminders || [];
       state.notifications = notifData?.notifications || [];
-      renderRemindersAndSelect();
+      renderReminders();
       renderAuditLog();
     } catch (err) {
       UI.showToast(err.message || 'Failed to load reminders.', 'error');
@@ -98,34 +86,6 @@
   }
 
   function bindEvents() {
-    document.getElementById('rem-doc-select').addEventListener('change', async () => {
-      const docId = document.getElementById('rem-doc-select').value;
-      const smartBox = document.getElementById('rem-smart-box');
-      if (!docId) return (smartBox.hidden = true);
-      const doc = state.documents.find((d) => d.id === docId);
-      if (!doc) return;
-      try {
-        const s = await API.suggestReminder({ documentType: doc.documentType, category: doc.category });
-        smartBox.hidden = false;
-        document.getElementById('rem-priority-select').value = s.priority;
-        document.getElementById('rem-smart-badge').innerHTML = UI.renderPriorityBadge(s.priority);
-        document.getElementById('rem-smart-reason').textContent = s.reason;
-        document.getElementById('rem-smart-milestones').innerHTML = (s.scheduleDays || []).map((d) => `<span class="milestone-pill">${d === 0 ? 'Expiry Day' : `${Number(d)}d before`}</span>`).join('');
-        document.getElementById('rem-smart-channels').innerHTML = buildChannelChips(s.priority);
-      } catch (err) { UI.showToast(err.message, 'error'); }
-    });
-
-    document.getElementById('add-reminder-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const documentId = document.getElementById('rem-doc-select').value;
-      if (!documentId) return UI.showToast('Please select a document first.', 'warning');
-      const btn = document.getElementById('rem-submit-btn');
-      btn.disabled = true;
-      try { await API.createReminder({ documentId, priority: document.getElementById('rem-priority-select').value, enabled: true }); UI.showToast('Smart reminder saved!', 'success'); await loadAll(); }
-      catch (err) { UI.showToast(err.message || 'Failed to save reminder.', 'error'); }
-      finally { btn.disabled = false; }
-    });
-
     const onAction = async (e) => {
       const t = e.target.closest('[data-toggle-rem]');
       if (t) {

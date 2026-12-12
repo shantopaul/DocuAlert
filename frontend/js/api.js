@@ -150,7 +150,6 @@
     fetchDocumentFileBlob: (id) => requestBlob(`/api/documents/${encodeURIComponent(id)}/file`),
     suggestReminder: (payload) => requestJson('/api/reminders/suggest', { method: 'POST', body: payload }),
     listReminders: () => requestJson('/api/reminders'),
-    createReminder: (payload) => requestJson('/api/reminders', { method: 'POST', body: payload }),
     updateReminder: (id, payload) => requestJson(`/api/reminders/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
     deleteReminder: (id) => requestJson(`/api/reminders/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     runReminderCheck: () => requestJson('/api/reminders/run-check', { method: 'POST' }),

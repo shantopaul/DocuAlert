@@ -117,9 +117,8 @@
             </div>
           </section>
 
-          <section class="dashboard-split">
-            <!-- Left: Active Reminders Table & Mobile Cards -->
-            <div class="panel">
+          <!-- Full-Width Active Reminders Table & Mobile Cards -->
+          <section class="panel">
               <div class="panel-header">
                 <div class="panel-title-group">
                   <div class="panel-title-row">
@@ -160,66 +159,6 @@
                 </div>
                 <div class="reminders-mobile-list" id="reminders-mobile-list"></div>
               </div>
-            </div>
-
-            <!-- Right: Smart Add Reminder Builder -->
-            <div class="panel">
-              <div class="panel-header">
-                <div class="panel-title-group">
-                  <div class="panel-title-row">
-                    <span class="reminder-panel-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10" />
-                        <line x1="12" y1="8" x2="12" y2="16" />
-                        <line x1="8" y1="12" x2="16" y2="12" />
-                      </svg>
-                    </span>
-                    <div>
-                      <h2>Smart Add Reminder</h2>
-                      <span class="panel-subtitle">Auto-detects priority &amp; SMS/Email channels from document type</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="panel-body">
-                <form id="add-reminder-form" style="display: flex; flex-direction: column; gap: var(--space-4);">
-                  <div class="form-field">
-                    <label class="form-label" for="rem-doc-select">Select Document *</label>
-                    <select id="rem-doc-select" class="form-select" required>
-                      <option value="">Choose a document with an expiry date...</option>
-                    </select>
-                  </div>
-
-                  <div class="smart-box" id="rem-smart-box" hidden>
-                    <div class="smart-box-header">
-                      <strong class="smart-box-title">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
-                        </svg>
-                        Smart Suggestion
-                      </strong>
-                      <span id="rem-smart-badge"></span>
-                    </div>
-                    <p class="smart-box-reason" id="rem-smart-reason"></p>
-                    <div class="smart-milestones-row" id="rem-smart-milestones"></div>
-                    <div class="badge-row" id="rem-smart-channels"></div>
-                  </div>
-
-                  <div class="form-field">
-                    <label class="form-label" for="rem-priority-select">Priority Level</label>
-                    <select id="rem-priority-select" class="form-select">
-                      <option value="High">High — Email + In-App + Desktop + SMS</option>
-                      <option value="Medium">Medium — Email + In-App + Desktop</option>
-                      <option value="Low">Low — In-App + Desktop</option>
-                    </select>
-                  </div>
-
-                  <button type="submit" class="btn btn-vault-submit" id="rem-submit-btn">
-                    Save Smart Reminder
-                  </button>
-                </form>
-              </div>
-            </div>
           </section>
 
           <!-- Notification & High-Priority SMS Delivery Audit Log -->
