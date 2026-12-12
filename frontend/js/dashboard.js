@@ -1,7 +1,7 @@
 /**
  * Expiry Dashboard Page Script
  * Displays KPI counters, Vault Health bar, Expired banner, Expiry Radar table/mobile cards,
- * High-Priority Watchlist, Category Breakdown, Quick Renew modal, and manual Reminder Check.
+ * Quick Renew modal, and manual Reminder Check.
  */
 (function initDashboardPage(global) {
   'use strict';
@@ -85,37 +85,21 @@
     if (mobileList) mobileList.innerHTML = cards.join('');
   }
 
-  function renderSideSections(dashboard) {
-    const expiredDocs = dashboard.expiredDocs || [];
+  function renderExpiredBanner(expiredDocs) {
     const banner = document.getElementById('expired-banner');
     banner.hidden = expiredDocs.length === 0;
-    if (expiredDocs.length > 0) {
-      document.getElementById('expired-banner-heading').textContent = `Action Required: ${expiredDocs.length} Expired Document${expiredDocs.length === 1 ? '' : 's'}`;
-      document.getElementById('expired-action-list').innerHTML = expiredDocs.map((doc) => `
+    document.getElementById('expired-action-list').innerHTML = expiredDocs.length
+      ? expiredDocs.map((doc) => `
         <div class="expired-action-item">
           <div class="expired-action-info"><span class="expired-action-name">${UI.escapeHtml(doc.name)}</span>
             <span class="expired-action-meta">${UI.escapeHtml(doc.documentType)} • ${UI.escapeHtml(doc.category)} • Expired on <span class="mono">${UI.escapeHtml(doc.expiryDate)}</span> (${UI.escapeHtml(UI.formatCountdown(doc.daysRemaining, doc.status))})</span>
           </div>
           <div class="badge-row">${UI.renderPriorityBadge(doc.priority)}<button type="button" class="btn btn-danger btn-sm" data-open-renew="${UI.escapeHtml(doc.id)}">Renew Now</button></div>
-        </div>`).join('');
-    } else {
-      document.getElementById('expired-action-list').innerHTML = '';
+        </div>`).join('')
+      : '';
+    if (expiredDocs.length > 0) {
+      document.getElementById('expired-banner-heading').textContent = `Action Required: ${expiredDocs.length} Expired Document${expiredDocs.length === 1 ? '' : 's'}`;
     }
-
-    const highDocs = dashboard.highPriorityDocs || [];
-    document.getElementById('high-priority-count').textContent = `${highDocs.length} High`;
-    document.getElementById('high-priority-list').innerHTML = highDocs.length === 0
-      ? '<div class="empty-state" style="padding:20px"><p>No High-priority documents tracked yet.</p></div>'
-      : highDocs.slice(0, 6).map((doc) => `
-        <div class="watchlist-item">
-          <div class="watchlist-top"><div><div class="watchlist-name">${UI.escapeHtml(doc.name)}</div><div class="doc-cell-sub">${UI.escapeHtml(doc.documentType)} • ${UI.escapeHtml(doc.category)}</div></div>${UI.renderStatusBadge(doc.status)}</div>
-          <div class="watchlist-meta"><span class="mono">${UI.escapeHtml(doc.expiryDate || 'No Expiry')} (${UI.escapeHtml(UI.formatCountdown(doc.daysRemaining, doc.status))})</span></div>
-          <div class="badge-row"><span class="channel-chip channel-chip--sent">Email</span><span class="channel-chip channel-chip--sms">SMS Alert Active</span><span class="channel-chip">Desktop &amp; In-App</span></div>
-        </div>`).join('');
-
-    document.getElementById('category-breakdown-list').innerHTML = Object.entries(dashboard.categoryBreakdown || {}).map(([cat, count]) =>
-      `<a href="gallery.html?category=${encodeURIComponent(cat)}" class="category-pill"><span>${UI.escapeHtml(cat)}</span><strong>${count}</strong></a>`
-    ).join('');
   }
 
   function setStatusTab(status) {
@@ -144,7 +128,7 @@
       }
 
       renderKpis(dashboard.counts || {});
-      renderSideSections(dashboard);
+      renderExpiredBanner(dashboard.expiredDocs || []);
       renderDocumentsTable();
     } catch (err) {
       UI.showToast(err.message || 'Failed to load dashboard data.', 'error');

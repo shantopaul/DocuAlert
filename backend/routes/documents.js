@@ -190,25 +190,22 @@ function createDocumentsRouter(runtimeOptions = {}) {
   router.get('/dashboard', asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     const [allDocs, rawDocs] = await Promise.all([listUserDocuments({ userId }), readStore('documents')]);
-    const expiredDocs = [], expiringSoonDocs = [], validDocs = [], highPriorityDocs = [], upcomingDocs = [];
-    const categoryBreakdown = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
-    let sensitive = 0;
+    const expiredDocs = [], expiringSoonDocs = [];
+    let valid = 0, highPriority = 0, sensitive = 0;
 
     for (const doc of allDocs) {
       if (doc.status === DOCUMENT_STATUS.EXPIRED) expiredDocs.push(doc);
       else if (doc.status === DOCUMENT_STATUS.EXPIRING_SOON) expiringSoonDocs.push(doc);
-      else validDocs.push(doc);
-      if (doc.priority === 'High') highPriorityDocs.push(doc);
+      else valid += 1;
+      if (doc.priority === 'High') highPriority += 1;
       if (doc.isSensitive) sensitive += 1;
-      if (doc.hasExpiry && doc.status !== DOCUMENT_STATUS.EXPIRED && upcomingDocs.length < 10) upcomingDocs.push(doc);
-      categoryBreakdown[doc.category] = (categoryBreakdown[doc.category] || 0) + 1;
     }
 
     res.status(200).json({
       success: true,
       data: {
-        counts: { total: allDocs.length, expired: expiredDocs.length, expiringSoon: expiringSoonDocs.length, valid: validDocs.length, highPriority: highPriorityDocs.length, sensitive },
-        storage: computeStorageSummary(rawDocs, userId), expiredDocs, expiringSoonDocs, upcomingDocs, highPriorityDocs, categoryBreakdown,
+        counts: { total: allDocs.length, expired: expiredDocs.length, expiringSoon: expiringSoonDocs.length, valid, highPriority, sensitive },
+        storage: computeStorageSummary(rawDocs, userId), expiredDocs, expiringSoonDocs,
       },
     });
   }));

@@ -262,10 +262,8 @@
             <div class="expired-action-list" id="expired-action-list"></div>
           </section>
 
-          <!-- Main Split: Soonest Expiring Table + High-Priority Watchlist -->
-          <section class="dashboard-split">
-            <!-- Left: Documents Expiry Radar -->
-            <div class="panel" id="documents-panel">
+          <!-- Full-Width Documents Expiry Radar -->
+          <section class="panel" id="documents-panel">
               <div class="panel-header">
                 <div class="panel-title-group">
                   <h2>Expiry Radar</h2>
@@ -314,42 +312,7 @@
                   </table>
                 </div>
 
-                <!-- Touch-friendly Mobile Document Cards (auto-shown <= 767px) -->
-                <div class="radar-mobile-list" id="dashboard-mobile-cards" aria-live="polite"></div>
-              </div>
-            </div>
-
-            <!-- Right Column: High-Priority Watchlist + Categories -->
-            <div style="display: flex; flex-direction: column; gap: var(--space-6);">
-              <div class="panel">
-                <div class="panel-header">
-                  <div class="panel-title-group">
-                    <h2>High-Priority Watchlist</h2>
-                    <span class="panel-subtitle">Protected by Email + In-App + Desktop + SMS</span>
-                  </div>
-                  <span class="badge badge-high" id="high-priority-count">0 High</span>
-                </div>
-                <div class="panel-body">
-                  <div class="watchlist" id="high-priority-list">
-                    <div class="empty-state" style="padding: 20px;">
-                      <p>Loading high-priority documents...</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="panel">
-                <div class="panel-header">
-                  <div class="panel-title-group">
-                    <h2>Categories</h2>
-                    <span class="panel-subtitle">Quick overview across all 7 categories</span>
-                  </div>
-                  <a href="gallery.html" class="btn btn-ghost btn-sm">Open Gallery →</a>
-                </div>
-                <div class="panel-body">
-                  <div class="category-pills" id="category-breakdown-list"></div>
-                </div>
-              </div>
+              <div class="radar-mobile-list" id="dashboard-mobile-cards" aria-live="polite"></div>
             </div>
           </section>
         </main>
