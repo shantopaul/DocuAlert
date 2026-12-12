@@ -350,64 +350,6 @@
   height: 17px;
 }
 
-/* Password Strength Meter */
-.strength-meter {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 2px;
-}
-
-.strength-bars {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-
-.strength-bar {
-  height: 4px;
-  border-radius: var(--radius-full);
-  background: var(--border-default);
-  transition: background-color var(--transition-fast);
-}
-
-.strength-bar.is-weak {
-  background: var(--status-expired);
-}
-
-.strength-bar.is-fair {
-  background: var(--status-soon);
-}
-
-.strength-bar.is-good {
-  background: var(--color-primary);
-}
-
-.strength-bar.is-strong {
-  background: var(--status-valid);
-}
-
-.strength-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.match-hint {
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-
-.match-hint.is-match {
-  color: var(--status-valid);
-}
-
-.match-hint.is-mismatch {
-  color: var(--status-expired);
-}
-
 .auth-options-row {
   display: flex;
   align-items: center;

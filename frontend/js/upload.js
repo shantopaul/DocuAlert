@@ -1,458 +1,156 @@
 /**
- * DocuAlert Guided Upload Controller
- * Handles drag-and-drop file preview, live Smart Priority suggestions,
- * guided option cards, and AES-256 + R2 multipart submission.
+ * Document Upload Page Script
+ * Checks file type, 20 MB size limit, 200 MB quota, previews image/PDF,
+ * applies smart priority recommendations, and uploads via FormData.
  */
 (function initUploadPage(global) {
   'use strict';
 
   const API = global.DocuAlertAPI;
   const UI = global.DocuAlertUI;
-
-  const MAX_SIZE_BYTES = 20 * 1024 * 1024;
-  const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+  const MAX_BYTES = 20 * 1024 * 1024;
+  const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
   let selectedFile = null;
-  let previewObjectUrl = null;
-  let priorityManuallyEdited = false;
+  let previewUrl = null;
+  let priorityEdited = false;
   let lastSuggestion = null;
   let storageSummary = null;
 
-  async function refreshStorageMeter() {
-    const badgeEl = document.getElementById('upload-storage-badge');
-    const fillEl = document.getElementById('upload-storage-fill');
-    const barEl = document.getElementById('upload-storage-progressbar');
-    const usedEl = document.getElementById('upload-storage-used');
-    const freeEl = document.getElementById('upload-storage-free');
-    const filesEl = document.getElementById('upload-storage-files');
-    if (!badgeEl) return;
-
-    const maxBytes = 200 * 1024 * 1024;
-    let s = null;
-    try {
-      if (API.getStorageSummary) {
-        s = await API.getStorageSummary();
-      }
-    } catch (_) {
-      s = null;
-    }
-
-    if (!s) {
-      try {
-        const allDocs = (await API.listDocuments()) || [];
-        const usedBytes = allDocs.reduce((sum, d) => sum + Math.max(0, Number(d.fileSize) || 0), 0);
-        const freeBytes = Math.max(0, maxBytes - usedBytes);
-        const usedPercent = Math.min(100, Number(((usedBytes / maxBytes) * 100).toFixed(1)));
-        s = { usedBytes, maxBytes, freeBytes, usedPercent, fileCount: allDocs.length, maxTotalStorageLabel: '200 MB' };
-      } catch (_) {
-        badgeEl.textContent = '200 MB limit';
-        return;
-      }
-    }
-
-    storageSummary = s;
-    const pct = Math.max(0, Math.min(100, Number(s.usedPercent) || 0));
-    badgeEl.textContent = `${UI.formatBytes(s.usedBytes)} / ${s.maxTotalStorageLabel || '200 MB'} (${pct}%)`;
-    if (usedEl) usedEl.textContent = UI.formatBytes(s.usedBytes);
-    if (freeEl) freeEl.textContent = `${UI.formatBytes(s.freeBytes)} available`;
-    if (filesEl) filesEl.textContent = String(s.fileCount || 0);
-    if (barEl) barEl.setAttribute('aria-valuenow', String(Math.round((s.usedBytes || 0) / (1024 * 1024))));
-    if (fillEl) {
-      fillEl.style.width = `${pct}%`;
-      fillEl.classList.toggle('vault-storage-fill--warn', pct >= 75 && pct < 90);
-      fillEl.classList.toggle('vault-storage-fill--danger', pct >= 90);
-    }
-  }
-
-  function formatBytes(bytes) {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-  }
-
-  function updateStepperState() {
-    const step1 = document.getElementById('upload-step-1');
-    const step2 = document.getElementById('upload-step-2');
-    const step3 = document.getElementById('upload-step-3');
-    if (!step1 || !step2 || !step3) return;
-
-    const hasFile = Boolean(selectedFile);
-    const docName = (document.getElementById('doc-name')?.value || '').trim();
-    const reminderYes =
-      document.querySelector('input[name="reminderNeeded"]:checked')?.value === 'true';
-    const expiryDate = document.getElementById('doc-expiry-date')?.value || '';
-    const detailsComplete = Boolean(docName) && (!reminderYes || Boolean(expiryDate));
-
-    step1.classList.toggle('is-done', hasFile);
-    step1.classList.toggle('is-active', !hasFile);
-
-    step2.classList.toggle('is-done', hasFile && detailsComplete);
-    step2.classList.toggle('is-active', hasFile && !detailsComplete);
-
-    step3.classList.toggle('is-done', hasFile && detailsComplete);
-    step3.classList.toggle('is-active', hasFile && detailsComplete);
-  }
-
-  const DOC_NAME_PLACEHOLDERS = {
-    Passport: 'e.g., Personal e-Passport (BD)',
-    NID: 'e.g., National ID Smart Card',
-    'Driving License': 'e.g., Smart Driving License',
-    'Birth Certificate': 'e.g., Digital Birth Registration Certificate',
-    Certificate: 'e.g., University / Board Academic Certificate',
-    'Trade License': 'e.g., City Corporation Trade License 2026',
-    'Vehicle Document': 'e.g., Vehicle Registration / Tax Token',
-    Other: 'e.g., Insurance Policy, Lease Agreement, Tax Return',
-  };
-
-  function syncTypeChips(docTypeValue) {
-    document.querySelectorAll('#doc-type-chips .doc-type-chip').forEach((chip) => {
-      const isMatch = chip.getAttribute('data-doc-type') === docTypeValue;
-      chip.classList.toggle('is-active', isMatch);
-      chip.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-    });
-
-    const nameInput = document.getElementById('doc-name');
-    if (nameInput && DOC_NAME_PLACEHOLDERS[docTypeValue]) {
-      nameInput.placeholder = DOC_NAME_PLACEHOLDERS[docTypeValue];
-    }
-  }
-
-  function clearSelectedFile() {
+  function clearFile() {
     selectedFile = null;
-    if (previewObjectUrl) {
-      URL.revokeObjectURL(previewObjectUrl);
-      previewObjectUrl = null;
-    }
-    const input = document.getElementById('upload-file-input');
-    const dropzone = document.getElementById('upload-dropzone');
-    const dropHeading = document.getElementById('dropzone-heading');
-    const previewBox = document.getElementById('file-preview-box');
-    const previewImg = document.getElementById('file-preview-img');
-    const previewPdf = document.getElementById('file-preview-pdf');
-
-    input.value = '';
-    if (dropzone) dropzone.classList.remove('is-has-file');
-    if (dropHeading) dropHeading.textContent = 'Drop document image or PDF here';
-    previewBox.hidden = true;
-    previewImg.hidden = true;
-    previewImg.removeAttribute('src');
-    previewPdf.hidden = true;
-    updateStepperState();
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+    document.getElementById('upload-file-input').value = '';
+    document.getElementById('upload-dropzone')?.classList.remove('is-has-file');
+    document.getElementById('file-preview-box').hidden = true;
+    const img = document.getElementById('file-preview-img');
+    img.hidden = true; img.removeAttribute('src');
+    document.getElementById('file-preview-pdf').hidden = true;
   }
 
-  function handleFileSelection(file) {
-    if (!file) {
-      clearSelectedFile();
-      return;
-    }
-
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      UI.showToast('Only JPG, PNG, WebP, and PDF files are allowed.', 'error');
-      clearSelectedFile();
-      return;
-    }
-
-    if (file.size > MAX_SIZE_BYTES) {
-      UI.showToast('File exceeds the 20 MB per-file size limit.', 'error');
-      clearSelectedFile();
-      return;
-    }
-
+  function selectFile(file) {
+    if (!file) return clearFile();
+    if (!ALLOWED.includes(file.type)) { UI.showToast('Only JPG, PNG, WebP, and PDF files are allowed.', 'error'); return clearFile(); }
+    if (file.size > MAX_BYTES) { UI.showToast('File exceeds the 20 MB per-file size limit.', 'error'); return clearFile(); }
     if (storageSummary && file.size > storageSummary.freeBytes) {
-      UI.showToast(
-        `Not enough free storage (${UI.formatBytes(storageSummary.freeBytes)} free of 200 MB). Remove old files in Secure Gallery first.`,
-        'warning'
-      );
-      clearSelectedFile();
-      return;
+      UI.showToast(`Not enough free storage (${UI.formatBytes(storageSummary.freeBytes)} free of 200 MB).`, 'warning');
+      return clearFile();
     }
-
-    if (previewObjectUrl) {
-      URL.revokeObjectURL(previewObjectUrl);
-      previewObjectUrl = null;
-    }
-
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
     selectedFile = file;
-    const dropzone = document.getElementById('upload-dropzone');
-    const dropHeading = document.getElementById('dropzone-heading');
-    const previewBox = document.getElementById('file-preview-box');
-    const previewImg = document.getElementById('file-preview-img');
-    const previewPdf = document.getElementById('file-preview-pdf');
-    const previewName = document.getElementById('file-preview-name');
 
-    if (dropzone) dropzone.classList.add('is-has-file');
-    if (dropHeading) dropHeading.textContent = 'File ready — drop another to replace';
+    document.getElementById('upload-dropzone')?.classList.add('is-has-file');
+    document.getElementById('file-preview-box').hidden = false;
+    document.getElementById('file-preview-name').textContent = `${file.name} (${UI.formatBytes(file.size)})`;
 
-    previewBox.hidden = false;
-    previewName.textContent = `${file.name} (${formatBytes(file.size)})`;
+    const img = document.getElementById('file-preview-img');
+    const pdf = document.getElementById('file-preview-pdf');
+    if (file.type.startsWith('image/')) { previewUrl = URL.createObjectURL(file); img.src = previewUrl; img.hidden = false; pdf.hidden = true; }
+    else { img.hidden = true; pdf.hidden = false; }
 
-    if (file.type.startsWith('image/')) {
-      previewObjectUrl = URL.createObjectURL(file);
-      previewImg.src = previewObjectUrl;
-      previewImg.hidden = false;
-      previewPdf.hidden = true;
-    } else {
-      previewImg.hidden = true;
-      previewPdf.hidden = false;
-    }
-
-    // Auto-fill Document Name from filename if still blank
-    const nameInput = document.getElementById('doc-name');
-    if (nameInput && !nameInput.value.trim()) {
-      const cleaned = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-      if (cleaned) nameInput.value = cleaned;
-    }
-    updateStepperState();
+    const nameEl = document.getElementById('doc-name');
+    if (nameEl && !nameEl.value.trim()) nameEl.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
   }
 
-  function syncChoiceCardVisuals() {
-    const reminderYes =
-      document.querySelector('input[name="reminderNeeded"]:checked')?.value === 'true';
-    document.querySelectorAll('[data-choice-reminder]').forEach((card) => {
-      const val = card.getAttribute('data-choice-reminder') === 'true';
-      card.classList.toggle('is-selected', val === reminderYes);
-    });
-
-    const expiryInput = document.getElementById('doc-expiry-date');
-    const expiryLabel = document.getElementById('expiry-date-label');
-    expiryInput.required = reminderYes;
-    expiryLabel.textContent = reminderYes ? 'Expiry Date *' : 'Expiry Date (Optional)';
-
-    const isSensitive =
-      document.querySelector('input[name="isSensitive"]:checked')?.value === 'true';
-    document.querySelectorAll('[data-choice-sensitive]').forEach((card) => {
-      const val = card.getAttribute('data-choice-sensitive') === 'true';
-      card.classList.toggle('is-selected-sensitive', val && isSensitive);
-      card.classList.toggle('is-selected', !val && !isSensitive);
-    });
-
-    if (lastSuggestion) {
-      const prioritySelect = document.getElementById('doc-priority');
-      renderSmartPreview(lastSuggestion, prioritySelect ? prioritySelect.value : lastSuggestion.priority);
-    }
-    updateStepperState();
-  }
-
-  function renderSmartPreview(suggestion, chosenPriority) {
-    const badgeHost = document.getElementById('smart-priority-badge');
+  function renderSmartPreview(s, chosenPriority) {
+    const p = chosenPriority || s.priority;
+    document.getElementById('smart-priority-badge').innerHTML = UI.renderPriorityBadge(p);
+    const remYes = document.querySelector('input[name="reminderNeeded"]:checked')?.value === 'true';
     const reasonEl = document.getElementById('smart-reason-text');
-    const milestonesEl = document.getElementById('smart-milestones-row');
-    const channelsEl = document.getElementById('smart-channels-row');
+    const milEl = document.getElementById('smart-milestones-row');
+    const chEl = document.getElementById('smart-channels-row');
 
-    const activePriority = chosenPriority || suggestion.priority;
-    badgeHost.innerHTML = UI.renderPriorityBadge(activePriority);
-
-    const reminderYes =
-      document.querySelector('input[name="reminderNeeded"]:checked')?.value === 'true';
-
-    if (!reminderYes) {
-      reasonEl.textContent =
-        'Vault-only mode active: document stays AES-256 encrypted in R2 without expiry reminder notifications.';
-      if (milestonesEl) milestonesEl.innerHTML = '';
-      channelsEl.innerHTML = '<span class="channel-chip">Encrypted Vault Only</span>';
+    if (!remYes) {
+      reasonEl.textContent = 'Vault-only mode: file stays AES-256 encrypted in R2 without expiry reminder alerts.';
+      if (milEl) milEl.innerHTML = '';
+      chEl.innerHTML = '<span class="channel-chip">Encrypted Vault Only</span>';
       return;
     }
-
-    const scheduleMap = {
-      High: [60, 30, 15, 7, 3, 1, 0],
-      Medium: [30, 14, 7, 1, 0],
-      Low: [14, 3, 0],
-    };
-    const days = scheduleMap[activePriority] || suggestion.scheduleDays || [];
-
-    reasonEl.textContent = suggestion.reason;
-    if (milestonesEl) {
-      milestonesEl.innerHTML = days
-        .map((d) => `<span class="milestone-pill">${d === 0 ? 'Expiry Day' : `${Number(d)}d before`}</span>`)
-        .join('');
-    }
-
-    const chips = [
-      '<span class="channel-chip channel-chip--sent">In-App</span>',
-      '<span class="channel-chip channel-chip--sent">Desktop</span>',
-    ];
-    if (activePriority === 'High' || activePriority === 'Medium') {
-      chips.push('<span class="channel-chip channel-chip--sent">Email</span>');
-    }
-    if (activePriority === 'High') {
-      chips.push('<span class="channel-chip channel-chip--sms">Mobile SMS Active</span>');
-    }
-    channelsEl.innerHTML = chips.join('');
+    const schedules = { High: [60, 30, 15, 7, 3, 1, 0], Medium: [30, 14, 7, 1, 0], Low: [14, 3, 0] };
+    reasonEl.textContent = s.reason;
+    if (milEl) milEl.innerHTML = (schedules[p] || s.scheduleDays || []).map((d) => `<span class="milestone-pill">${d === 0 ? 'Expiry Day' : `${Number(d)}d before`}</span>`).join('');
+    const chips = ['<span class="channel-chip channel-chip--sent">In-App</span>', '<span class="channel-chip channel-chip--sent">Desktop</span>'];
+    if (p !== 'Low') chips.push('<span class="channel-chip channel-chip--sent">Email</span>');
+    if (p === 'High') chips.push('<span class="channel-chip channel-chip--sms">Mobile SMS Active</span>');
+    chEl.innerHTML = chips.join('');
   }
 
-  async function refreshSmartDefaults(applyCategoryAndSensitivity) {
-    const documentType = document.getElementById('doc-type').value;
-    const categorySelect = document.getElementById('doc-category');
-    const prioritySelect = document.getElementById('doc-priority');
+  function syncChoiceCards() {
+    const remYes = document.querySelector('input[name="reminderNeeded"]:checked')?.value === 'true';
+    document.querySelectorAll('[data-choice-reminder]').forEach((c) => c.classList.toggle('is-selected', (c.getAttribute('data-choice-reminder') === 'true') === remYes));
+    document.getElementById('doc-expiry-date').required = remYes;
+    document.getElementById('expiry-date-label').textContent = remYes ? 'Expiry Date *' : 'Expiry Date (Optional)';
 
-    syncTypeChips(documentType);
+    const sens = document.querySelector('input[name="isSensitive"]:checked')?.value === 'true';
+    document.querySelectorAll('[data-choice-sensitive]').forEach((c) => {
+      const val = c.getAttribute('data-choice-sensitive') === 'true';
+      c.classList.toggle('is-selected-sensitive', val && sens);
+      c.classList.toggle('is-selected', !val && !sens);
+    });
+    if (lastSuggestion) renderSmartPreview(lastSuggestion, document.getElementById('doc-priority')?.value);
+  }
 
+  async function refreshSmartDefaults(applyDefaults) {
+    const docType = document.getElementById('doc-type').value;
+    const catEl = document.getElementById('doc-category');
+    const priEl = document.getElementById('doc-priority');
     try {
-      const suggestion = await API.suggestReminder({
-        documentType,
-        category: applyCategoryAndSensitivity ? '' : categorySelect.value,
-      });
-
-      lastSuggestion = suggestion;
-
-      if (applyCategoryAndSensitivity) {
-        categorySelect.value = suggestion.category;
-
-        const sensRadio = document.querySelector(
-          `input[name="isSensitive"][value="${suggestion.isSensitive ? 'true' : 'false'}"]`
-        );
-        if (sensRadio) sensRadio.checked = true;
-        syncChoiceCardVisuals();
+      const s = await API.suggestReminder({ documentType: docType, category: applyDefaults ? '' : catEl.value });
+      lastSuggestion = s;
+      if (applyDefaults) {
+        catEl.value = s.category;
+        const radio = document.querySelector(`input[name="isSensitive"][value="${s.isSensitive ? 'true' : 'false'}"]`);
+        if (radio) radio.checked = true;
+        syncChoiceCards();
       }
-
-      if (!priorityManuallyEdited) {
-        prioritySelect.value = suggestion.priority;
-      }
-
-      renderSmartPreview(suggestion, prioritySelect.value);
-    } catch (_) {
-      // Fallback gracefully if offline
-    }
+      if (!priorityEdited) priEl.value = s.priority;
+      renderSmartPreview(s, priEl.value);
+    } catch (_) {}
   }
 
   function bindEvents() {
-    const dropzone = document.getElementById('upload-dropzone');
     const fileInput = document.getElementById('upload-file-input');
-    const clearBtn = document.getElementById('clear-file-btn');
-    const changeBtn = document.getElementById('change-file-btn');
-    const typeSelect = document.getElementById('doc-type');
-    const categorySelect = document.getElementById('doc-category');
-    const prioritySelect = document.getElementById('doc-priority');
-    const docNameInput = document.getElementById('doc-name');
-    const expiryDateInput = document.getElementById('doc-expiry-date');
-    const form = document.getElementById('upload-document-form');
+    const typeEl = document.getElementById('doc-type');
     const submitBtn = document.getElementById('upload-submit-btn');
 
-    fileInput.addEventListener('change', () => {
-      handleFileSelection(fileInput.files[0]);
-    });
+    fileInput.addEventListener('change', () => selectFile(fileInput.files[0]));
+    document.getElementById('change-file-btn')?.addEventListener('click', () => fileInput.click());
+    document.getElementById('clear-file-btn').addEventListener('click', clearFile);
+    document.querySelectorAll('input[name="reminderNeeded"], input[name="isSensitive"]').forEach((r) => r.addEventListener('change', syncChoiceCards));
+    typeEl.addEventListener('change', () => { priorityEdited = false; refreshSmartDefaults(true); });
+    document.getElementById('doc-category').addEventListener('change', () => refreshSmartDefaults(false));
+    document.getElementById('doc-priority').addEventListener('change', () => { priorityEdited = true; refreshSmartDefaults(false); });
 
-    if (changeBtn) {
-      changeBtn.addEventListener('click', () => fileInput.click());
-    }
-
-    ['dragenter', 'dragover'].forEach((evt) => {
-      dropzone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        dropzone.classList.add('is-dragover');
-      });
-    });
-
-    ['dragleave', 'drop'].forEach((evt) => {
-      dropzone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove('is-dragover');
-      });
-    });
-
-    dropzone.addEventListener('drop', (e) => {
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file) {
-        handleFileSelection(file);
-      }
-    });
-
-    clearBtn.addEventListener('click', clearSelectedFile);
-
-    document.querySelectorAll('#doc-type-chips .doc-type-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const nextType = chip.getAttribute('data-doc-type');
-        if (!nextType) return;
-        typeSelect.value = nextType;
-        priorityManuallyEdited = false;
-        refreshSmartDefaults(true);
-      });
-    });
-
-    if (docNameInput) docNameInput.addEventListener('input', updateStepperState);
-    if (expiryDateInput) expiryDateInput.addEventListener('change', updateStepperState);
-
-    document
-      .querySelectorAll('input[name="reminderNeeded"], input[name="isSensitive"]')
-      .forEach((radio) => {
-        radio.addEventListener('change', syncChoiceCardVisuals);
-      });
-
-    typeSelect.addEventListener('change', () => {
-      priorityManuallyEdited = false;
-      refreshSmartDefaults(true);
-    });
-
-    categorySelect.addEventListener('change', () => {
-      refreshSmartDefaults(false);
-    });
-
-    prioritySelect.addEventListener('change', () => {
-      priorityManuallyEdited = true;
-      refreshSmartDefaults(false);
-    });
-
-    form.addEventListener('submit', async (e) => {
+    document.getElementById('upload-document-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-
       const name = document.getElementById('doc-name').value.trim();
-      const documentType = typeSelect.value;
-      const category = categorySelect.value;
-      const priority = prioritySelect.value;
       const issueDate = document.getElementById('doc-issue-date').value;
       const expiryDate = document.getElementById('doc-expiry-date').value;
-      const connectionNote = document.getElementById('doc-connection-note').value.trim();
-      const reminderNeeded =
-        document.querySelector('input[name="reminderNeeded"]:checked')?.value === 'true';
-      const isSensitive =
-        document.querySelector('input[name="isSensitive"]:checked')?.value === 'true';
+      const remYes = document.querySelector('input[name="reminderNeeded"]:checked')?.value === 'true';
 
-      if (!selectedFile) {
-        UI.showToast('Please select a document image or PDF file to encrypt and upload.', 'warning');
-        return;
-      }
-
-      if (!name) {
-        UI.showToast('Please enter a Document Name.', 'warning');
-        document.getElementById('doc-name').focus();
-        return;
-      }
-
-      if (reminderNeeded && !expiryDate) {
-        UI.showToast('Expiry Date is required when Reminder Needed is set to Yes.', 'warning');
-        document.getElementById('doc-expiry-date').focus();
-        return;
-      }
-
-      if (issueDate && expiryDate && expiryDate < issueDate) {
-        UI.showToast('Expiry Date cannot be earlier than Issue Date.', 'warning');
-        return;
-      }
+      if (!selectedFile) return UI.showToast('Please select a document image or PDF file to encrypt and upload.', 'warning');
+      if (!name) return UI.showToast('Please enter a Document Name.', 'warning');
+      if (remYes && !expiryDate) return UI.showToast('Expiry Date is required when Reminder Needed is set to Yes.', 'warning');
+      if (issueDate && expiryDate && expiryDate < issueDate) return UI.showToast('Expiry Date cannot be earlier than Issue Date.', 'warning');
 
       const fd = new FormData();
       fd.append('file', selectedFile);
       fd.append('name', name);
-      fd.append('documentType', documentType);
-      fd.append('category', category);
-      fd.append('priority', priority);
-      fd.append('isSensitive', String(isSensitive));
-      fd.append('reminderNeeded', String(reminderNeeded));
+      fd.append('documentType', typeEl.value);
+      fd.append('category', document.getElementById('doc-category').value);
+      fd.append('priority', document.getElementById('doc-priority').value);
+      fd.append('isSensitive', String(document.querySelector('input[name="isSensitive"]:checked')?.value === 'true'));
+      fd.append('reminderNeeded', String(remYes));
       if (issueDate) fd.append('issueDate', issueDate);
       if (expiryDate) fd.append('expiryDate', expiryDate);
-      fd.append('connectionNote', connectionNote);
+      fd.append('connectionNote', document.getElementById('doc-connection-note').value.trim());
 
       submitBtn.disabled = true;
       submitBtn.textContent = 'Encrypting & Uploading to R2...';
-
       try {
         const created = await API.createDocument(fd);
-        UI.showToast(
-          `"${created.name}" encrypted with AES-256 and saved to Cloudflare R2!`,
-          'success'
-        );
-        global.setTimeout(() => {
-          global.location.href = `gallery.html?doc=${encodeURIComponent(created.id)}`;
-        }, 700);
+        UI.showToast(`"${created.name}" encrypted with AES-256 and saved to Cloudflare R2!`, 'success');
+        global.setTimeout(() => (global.location.href = `gallery.html?doc=${encodeURIComponent(created.id)}`), 700);
       } catch (err) {
         UI.showToast(err.message || 'Upload failed. Check AES key and Cloudflare R2 config.', 'error');
       } finally {
@@ -464,9 +162,12 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     UI.initShell('upload');
-    syncChoiceCardVisuals();
+    syncChoiceCards();
     bindEvents();
     refreshSmartDefaults(true);
-    refreshStorageMeter();
+    UI.loadStorageSummary().then((s) => {
+      storageSummary = s;
+      UI.applyStorageMeterUi(s, { badge: 'upload-storage-badge', used: 'upload-storage-used', free: 'upload-storage-free', files: 'upload-storage-files', fill: 'upload-storage-fill', bar: 'upload-storage-progressbar' });
+    }).catch(() => {});
   });
 })(window);
