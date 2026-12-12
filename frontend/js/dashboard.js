@@ -195,9 +195,9 @@
       }
     });
 
-    const checkBtns = [document.getElementById('run-check-btn'), document.getElementById('hero-run-check-btn')].filter(Boolean);
-    checkBtns.forEach((btn) => btn.addEventListener('click', async () => {
-      checkBtns.forEach((b) => (b.disabled = true));
+    const checkBtn = document.getElementById('hero-run-check-btn');
+    checkBtn?.addEventListener('click', async () => {
+      checkBtn.disabled = true;
       try {
         const res = await API.runReminderCheck();
         await UI.refreshNotificationsBell();
@@ -206,9 +206,9 @@
       } catch (err) {
         UI.showToast(err.message || 'Reminder check failed.', 'error');
       } finally {
-        checkBtns.forEach((b) => (b.disabled = false));
+        checkBtn.disabled = false;
       }
-    }));
+    });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
